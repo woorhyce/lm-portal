@@ -187,6 +187,26 @@ async function docFile(env, id) {
   } });
 }
 
+
+// ---------- Field Kit terminal links: /kit/<token>/<filename>, no login, valid 24 hours ----------
+// Made in the portal (Field Kit → Terminal link) so a file can be pulled straight onto a server with curl / wget.
+async function kitDownload(env, token) {
+  if (!env.KIT || !/^[a-f0-9]{48}$/.test(token)) return new Response("Not found\n", { status: 404 });
+  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const t = await env.DB.prepare("SELECT t.file_id, t.expires, f.key, f.name FROM kit_tokens t JOIN kit_files f ON f.id = t.file_id WHERE t.token_hash = ?1 AND f.status = 'ready'").bind(hash).first();
+  if (!t) return new Response("This link isn't valid. Make a new one in the portal (Field Kit).\n", { status: 404 });
+  if (t.expires < new Date().toISOString().replace("T", " ").slice(0, 19)) return new Response("This link has expired (links last 24 hours). Make a new one in the portal (Field Kit).\n", { status: 410 });
+  const obj = await env.KIT.get(t.key);
+  if (!obj) return new Response("File missing from storage\n", { status: 404 });
+  await env.DB.batch([
+    env.DB.prepare("UPDATE kit_tokens SET uses = uses + 1 WHERE token_hash = ?1").bind(hash),
+    env.DB.prepare("UPDATE kit_files SET downloads = downloads + 1 WHERE id = ?1").bind(t.file_id),
+    env.DB.prepare("INSERT INTO kit_log (at, file_id, email, via) VALUES (datetime('now'), ?1, NULL, 'terminal link')").bind(t.file_id),
+  ]);
+  return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType || "application/octet-stream", "content-length": String(obj.size),
+    "content-disposition": `attachment; filename="${t.name.replace(/"/g, "")}"`, "cache-control": "no-store", "x-robots-tag": "noindex" } });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -194,6 +214,8 @@ export default {
     // dcsupport.evertz.app: the customer support home page (links to the RMA form and the log upload page)
     if (url.hostname.startsWith("dcsupport.") && (url.pathname === "/" || url.pathname === "/index.html"))
       return env.ASSETS.fetch(new Request(new URL("/support/", url), request));
+    const kt = url.pathname.match(/^\/kit\/([a-f0-9]{48})(?:\/.*)?$/);
+    if (kt && (request.method === "GET" || request.method === "HEAD")) return kitDownload(env, kt[1]);
     if (url.pathname === "/api/docs/unlock" && request.method === "POST") return docsUnlock(request, env);
     if (url.pathname === "/api/docs" && request.method === "GET")
       return (await docsUnlocked(request, env)) ? publicDocs(env) : json({ error: "locked" }, 401);

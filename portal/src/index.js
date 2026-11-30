@@ -378,6 +378,101 @@ export default {
       try { return json(await teamCalendar(env, url)); } catch (e) { return json({ events: [], error: String(e.message || e).slice(0, 200) }); }
     }
 
+    // ---------- Field Kit: files the team takes to customer sites (R2 bucket lm-files) ----------
+    if (url.pathname.startsWith("/api/kit")) {
+      if (!env.KIT) return json({ error: "The lm-files bucket isn't connected" }, 500);
+      const me = await env.DB.prepare("SELECT role FROM users WHERE email = ?1").bind(email).first();
+      const admin = me && me.role === "admin";
+      const rid = () => [...crypto.getRandomValues(new Uint8Array(10))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      const clean = (v, n) => String(v || "").trim().slice(0, n);
+      // list
+      if (url.pathname === "/api/kit" && request.method === "GET") {
+        const { results } = await env.DB.prepare("SELECT id, folder, name, version, notes, size, pinned, downloads, uploaded, uploaded_by FROM kit_files WHERE status = 'ready' ORDER BY folder, name").all();
+        const names = {}; try { (await env.DB.prepare("SELECT email, name FROM users").all()).results.forEach((u) => { names[u.email] = u.name; }); } catch {}
+        return json({ files: results.map((f) => ({ ...f, uploaded_by_name: names[f.uploaded_by] || String(f.uploaded_by || "").split("@")[0] })), admin, me: email });
+      }
+      // upload in parts (any size): start → part × n → complete
+      if (url.pathname === "/api/kit/start" && request.method === "POST") {
+        const b = await request.json().catch(() => ({}));
+        const name = clean(b.name, 180).replace(/[\\/]+/g, "_");
+        if (!name || !(b.size > 0)) return json({ error: "Choose a file" }, 400);
+        const id = rid(), key = `kit/${id}/${name}`;
+        const mpu = await env.KIT.createMultipartUpload(key, { httpMetadata: { contentType: clean(b.type, 100) || "application/octet-stream" } });
+        await env.DB.prepare("INSERT INTO kit_files (id, folder, name, version, notes, size, key, upload_id, status, uploaded, uploaded_by) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'uploading', datetime('now'), ?9)")
+          .bind(id, clean(b.folder, 60) || "General", name, clean(b.version, 40), clean(b.notes, 500), Math.round(b.size), key, mpu.uploadId, email).run();
+        return json({ id, uploadId: mpu.uploadId });
+      }
+      if (url.pathname === "/api/kit/part" && request.method === "PUT") {
+        const f = await env.DB.prepare("SELECT key, upload_id, uploaded_by FROM kit_files WHERE id = ?1 AND status = 'uploading'").bind(url.searchParams.get("id")).first();
+        if (!f || f.uploaded_by !== email) return json({ error: "Upload not found" }, 404);
+        const n = parseInt(url.searchParams.get("n"), 10);
+        const part = await env.KIT.resumeMultipartUpload(f.key, f.upload_id).uploadPart(n, request.body);
+        return json({ partNumber: part.partNumber, etag: part.etag });
+      }
+      if (url.pathname === "/api/kit/complete" && request.method === "POST") {
+        const b = await request.json().catch(() => ({}));
+        const f = await env.DB.prepare("SELECT key, upload_id, uploaded_by FROM kit_files WHERE id = ?1 AND status = 'uploading'").bind(String(b.id || "")).first();
+        if (!f || f.uploaded_by !== email) return json({ error: "Upload not found" }, 404);
+        const obj = await env.KIT.resumeMultipartUpload(f.key, f.upload_id).complete(b.parts || []);
+        await env.DB.prepare("UPDATE kit_files SET status = 'ready', size = ?1, upload_id = NULL, uploaded = datetime('now') WHERE id = ?2").bind(obj.size, String(b.id)).run();
+        return json({ ok: true });
+      }
+      if (url.pathname === "/api/kit/abort" && request.method === "POST") {
+        const b = await request.json().catch(() => ({}));
+        const f = await env.DB.prepare("SELECT key, upload_id, uploaded_by FROM kit_files WHERE id = ?1 AND status = 'uploading'").bind(String(b.id || "")).first();
+        if (f && f.uploaded_by === email) { try { await env.KIT.resumeMultipartUpload(f.key, f.upload_id).abort(); } catch {} await env.DB.prepare("DELETE FROM kit_files WHERE id = ?1").bind(String(b.id)).run(); }
+        return json({ ok: true });
+      }
+      const km = url.pathname.match(/^\/api\/kit\/([a-f0-9]{20})(\/file|\/link)?$/);
+      if (km) {
+        const f = await env.DB.prepare("SELECT * FROM kit_files WHERE id = ?1 AND status = 'ready'").bind(km[1]).first();
+        if (!f) return json({ error: "Not found" }, 404);
+        // download (signed in)
+        if (km[2] === "/file" && request.method === "GET") {
+          const obj = await env.KIT.get(f.key);
+          if (!obj) return json({ error: "File missing from storage" }, 404);
+          await env.DB.batch([
+            env.DB.prepare("UPDATE kit_files SET downloads = downloads + 1 WHERE id = ?1").bind(f.id),
+            env.DB.prepare("INSERT INTO kit_log (at, file_id, email, via) VALUES (datetime('now'), ?1, ?2, 'portal')").bind(f.id, email),
+          ]);
+          return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType || "application/octet-stream", "content-length": String(obj.size),
+            "content-disposition": `attachment; filename="${f.name.replace(/"/g, "")}"`, "cache-control": "private, no-store" } });
+        }
+        // terminal link: no login, valid 24 hours, for curl / wget on a server
+        if (km[2] === "/link" && request.method === "POST") {
+          const raw = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
+          const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+          const expires = new Date(Date.now() + 24 * 3600e3).toISOString().replace("T", " ").slice(0, 19);
+          await env.DB.prepare("INSERT INTO kit_tokens (token_hash, file_id, expires, created, created_by) VALUES (?1, ?2, ?3, datetime('now'), ?4)").bind(hash, f.id, expires, email).run();
+          await env.DB.prepare("DELETE FROM kit_tokens WHERE expires < datetime('now')").run();
+          return json({ url: (env.KIT_LINK_BASE || "https://dcsupport.evertz.app/kit/") + raw + "/" + encodeURIComponent(f.name), name: f.name, expires });
+        }
+        // edit: folder, name, version, notes, pinned (uploader or admin; pinning is open to everyone)
+        if (!km[2] && request.method === "PATCH") {
+          const b = await request.json().catch(() => ({}));
+          const sets = [], vals = [];
+          const mine = f.uploaded_by === email || admin;
+          for (const [k, n] of [["folder", 60], ["name", 180], ["version", 40], ["notes", 500]]) if (k in b) { if (!mine) return json({ error: "Only the uploader or an admin can edit this" }, 403); sets.push(`${k} = ?${vals.length + 1}`); vals.push(clean(b[k], n) || (k === "folder" ? "General" : "")); }
+          if ("pinned" in b) { sets.push(`pinned = ?${vals.length + 1}`); vals.push(b.pinned ? 1 : 0); }
+          if (!sets.length) return json({ error: "Nothing to update" }, 400);
+          vals.push(f.id);
+          await env.DB.prepare(`UPDATE kit_files SET ${sets.join(", ")} WHERE id = ?${vals.length}`).bind(...vals).run();
+          return json({ ok: true });
+        }
+        if (!km[2] && request.method === "DELETE") {
+          if (f.uploaded_by !== email && !admin) return json({ error: "Only the uploader or an admin can delete this" }, 403);
+          await env.KIT.delete(f.key);
+          await env.DB.batch([env.DB.prepare("DELETE FROM kit_files WHERE id = ?1").bind(f.id), env.DB.prepare("DELETE FROM kit_tokens WHERE file_id = ?1").bind(f.id)]);
+          return json({ ok: true });
+        }
+      }
+      if (url.pathname === "/api/kit/log" && request.method === "GET") {
+        const { results } = await env.DB.prepare("SELECT l.at, l.via, l.email, f.name, f.version FROM kit_log l LEFT JOIN kit_files f ON f.id = l.file_id ORDER BY l.at DESC LIMIT 200").all();
+        return json({ log: results });
+      }
+      return json({ error: "Not found" }, 404);
+    }
+
     if (url.pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
     return env.ASSETS.fetch(request);
   },

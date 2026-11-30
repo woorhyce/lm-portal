@@ -11,6 +11,8 @@ binding = "ASSETS"
 [vars]
 # Where each tool lives. {slug} is replaced with the tool slug.
 TOOL_URL = "https://{slug}.evertz.app/"
+# Terminal download links (no login, 24 h) are served by the public lm-rma Worker
+KIT_LINK_BASE = "https://dcsupport.evertz.app/kit/"
 
 [[d1_databases]]
 binding = "DB"
@@ -30,3 +32,8 @@ bucket_name = "lm-logs"
 [[r2_buckets]]
 binding = "DOCS"
 bucket_name = "lm-docs"
+
+# Field Kit: the files the team takes to customer sites
+[[r2_buckets]]
+binding = "KIT"
+bucket_name = "lm-files"

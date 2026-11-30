@@ -183,6 +183,36 @@ td .lnk:hover,.doc-up .lnk:hover{color:var(--err)}
 .road-key{display:flex;gap:16px;padding:8px 12px;font-size:11px;color:var(--muted)}
 .road-key i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--accent)} .road-key i.off{background:var(--rail-bg);border:1px dashed var(--muted)}
 .road-empty{font-size:13px;color:var(--muted);padding:12px 16px}
+#fieldNav{margin-bottom:4px}
+.kit-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.kit-bar input[type=search]{width:min(300px,100%);padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:13px var(--sans)}
+.kit-pins{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.kit-pins:empty{display:none}
+.kit-pin{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:220px;max-width:320px}
+.kit-pin .t{flex:1;min-width:0}
+.kit-pin b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kit-pin span{font-size:11px;color:var(--muted)}
+.kit-pin a{font:600 12px var(--sans);color:var(--accent-ink,var(--accent));text-decoration:none;white-space:nowrap}
+.kit-pins::before{content:"SITE KIT";width:100%;font:600 10px var(--mono);letter-spacing:.12em;color:var(--muted)}
+.kit-t td{vertical-align:middle}
+.kit-t .fn b{display:block;font-size:13px;word-break:break-all}
+.kit-t .fn small{display:block;color:var(--muted);font-size:12px}
+.kit-t .pin{background:none;border:0;cursor:pointer;font-size:16px;color:var(--muted);padding:2px 4px}
+.kit-t .pin.on{color:var(--caution-ink,#d69e2e)}
+.kit-t .acts{white-space:nowrap;text-align:right}
+.kit-t .acts a,.kit-t .acts button{font:600 12px var(--sans);background:none;border:1px solid var(--line);border-radius:99px;padding:4px 10px;color:var(--ink);text-decoration:none;cursor:pointer;margin-left:4px}
+.kit-t .acts a.dl{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
+.kit-prog{display:flex;flex-direction:column;gap:6px}
+.kit-prog .pf{font-size:12px}
+.kit-prog .bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.kit-prog .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.kit-link{padding:16px 20px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.kit-link > div{min-width:0}
+.kit-link label{font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.kit-link .cmd{display:flex;gap:8px;align-items:stretch}
+.kit-link code{flex:1;min-width:0;display:block;padding:10px 12px;border-radius:8px;background:var(--term-bg,#000);color:#e6edf3;font:12px var(--mono);overflow-x:auto;white-space:nowrap}
+.kit-link button{flex:none;font:600 12px var(--sans);border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 12px;cursor:pointer}
+.kit-link p{margin:0;font-size:12.5px;color:var(--muted)}
 .st{display:inline-block;font:600 11px var(--sans);padding:2px 9px;border-radius:99px;white-space:nowrap;background:var(--rail-bg);color:var(--ink-soft)}
 .st.New{background:var(--accent-soft);color:var(--accent-ink)} .st.Shipped{background:var(--good-soft);color:var(--good-txt)}
 .st.Waiting{background:var(--caution-soft);color:var(--caution-ink)}
@@ -215,6 +245,8 @@ td .lnk:hover,.doc-up .lnk:hover{color:var(--err)}
   <nav>
     <h3>LIBRARY</h3>
     <div id="cats"></div>
+    <h3 class="recent">FIELD</h3>
+    <div id="fieldNav"><button data-view="kit">Field Kit<span class="n" id="kitCount"></span></button></div>
     <h3 class="recent">INBOX</h3>
     <div id="inbox"><button data-view="reqs" id="reqInboxBtn" hidden>Feature requests<span class="n" id="reqCount" title="New requests for your tools"></span></button><button data-view="rma" data-mine="0">RMA requests<span class="n" id="rmaCount" title="Not responded to yet"></span></button><button data-view="rma" data-mine="1">Assigned to me<span class="n" id="rmaMineCount" title="Open and assigned to you"></span></button><button data-view="logs">Log uploads<span class="n" id="logCount" title="New, not looked at yet"></span></button><button data-view="docs">Manuals &amp; release notes<span class="n" id="docCount"></span></button></div>
     <h3 class="recent">RECENTLY UPDATED</h3>
@@ -243,6 +275,16 @@ td .lnk:hover,.doc-up .lnk:hover{color:var(--err)}
       <div class="rma-wrap"><table class="rma"><thead><tr><th>Ref</th><th>Received</th><th>Company</th><th>Contact</th><th>Type</th><th>Units</th><th>Assigned</th><th>Status</th></tr></thead><tbody id="rmaRows"></tbody></table></div>
       <p class="rma-public">Customer form: <a id="rmaLink" target="_blank" rel="noopener"></a> <button class="notes-btn" id="rmaCopy">Copy link</button></p>
     </div>
+    <div id="kitView" hidden>
+      <div class="kit-pins" id="kitPins"></div>
+      <div class="kit-bar">
+        <input type="search" id="kitQ" placeholder="Search files, versions, notes" aria-label="Search files">
+        <div class="rma-filters" id="kitFolders" style="margin:0"></div>
+        <button type="button" class="open" id="kitUpBtn" style="margin-left:auto;border:0;cursor:pointer">Upload files</button>
+      </div>
+      <div class="rma-wrap"><table class="rma kit-t"><thead><tr><th></th><th>File</th><th>Version</th><th>Folder</th><th>Size</th><th>Uploaded</th><th></th></tr></thead><tbody id="kitRows"></tbody></table></div>
+      <p class="rma-public">Signed-in downloads work on any computer. <b>Terminal link</b> gives a 24-hour curl / wget command for pulling a file straight onto a server.</p>
+    </div>
     <div id="reqView" hidden>
       <div class="rma-filters" id="reqFilters"></div>
       <div id="reqList" class="fr-list"></div>
@@ -269,6 +311,37 @@ td .lnk:hover,.doc-up .lnk:hover{color:var(--err)}
     </div>
   </main>
 </div>
+<dialog id="kitDlg" aria-labelledby="kit-title">
+  <div class="dlg-head"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg></div>
+    <div><h2 id="kit-title">Upload to Field Kit</h2><div class="cat">Any size: large files go up in parts</div></div>
+    <button class="close" id="kit-close" aria-label="Close">×</button></div>
+  <form id="kitUp" class="doc-up" style="border:0;border-radius:0;margin:0;grid-template-columns:1fr 1fr">
+    <div class="wide"><label>Files</label><input type="file" name="files" multiple required></div>
+    <div><label>Folder</label><input name="folder" list="kitFolderList" placeholder="e.g. Firmware" required><datalist id="kitFolderList"></datalist></div>
+    <div><label>Version <span style="font-weight:400;color:var(--ink-soft)">(optional)</span></label><input name="version" placeholder="e.g. 26.05.3"></div>
+    <div class="wide"><label>Notes <span style="font-weight:400;color:var(--ink-soft)">(optional)</span></label><input name="notes" placeholder="What it is, when to use it"></div>
+    <div class="wide kit-prog" id="kitProg" hidden></div>
+    <div class="row"><span class="saved" id="kitMsg"></span><button class="open" type="submit" id="kitGo" style="margin-left:auto;border:0;cursor:pointer">Upload</button></div>
+  </form>
+</dialog>
+<dialog id="kitEditDlg" aria-labelledby="kite-title">
+  <div class="dlg-head"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div>
+    <div><h2 id="kite-title">Edit file</h2><div class="cat" id="kite-sub"></div></div>
+    <button class="close" id="kite-close" aria-label="Close">×</button></div>
+  <form id="kitEdit" class="doc-up" style="border:0;border-radius:0;margin:0;grid-template-columns:1fr 1fr">
+    <div class="wide"><label>Name</label><input name="name" required></div>
+    <div><label>Folder</label><input name="folder" list="kitFolderList" required></div>
+    <div><label>Version</label><input name="version"></div>
+    <div class="wide"><label>Notes</label><input name="notes"></div>
+    <div class="row"><button type="button" class="lnk del" id="kitDel">Delete</button><span class="saved" id="kiteMsg"></span><button class="open" type="submit" style="margin-left:auto;border:0;cursor:pointer">Save</button></div>
+  </form>
+</dialog>
+<dialog id="kitLinkDlg" aria-labelledby="kitl-title" class="wide">
+  <div class="dlg-head"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></div>
+    <div><h2 id="kitl-title">Terminal link</h2><div class="cat" id="kitl-sub"></div></div>
+    <button class="close" id="kitl-close" aria-label="Close">×</button></div>
+  <div class="kit-link" id="kitLinkBody"></div>
+</dialog>
 <dialog id="docDlg" aria-labelledby="doc-title">
   <div class="dlg-head"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div>
     <div><h2 id="doc-title">Edit document</h2><div class="cat" id="doc-sub"></div></div>
@@ -382,7 +455,7 @@ const STATUSES = ['New','In progress','Waiting on customer','Shipped','Closed'];
 const isOpen = r => r.status !== 'Closed' && r.status !== 'Shipped';
 function showView(v){
   view = v;
-  $('grid').hidden = v !== 'tools'; if ($('road')) $('road').hidden = v !== 'tools' || !roadLoaded; $('q').hidden = v !== 'tools'; $('rmaView').hidden = v !== 'rma'; $('logsView').hidden = v !== 'logs'; $('docsView').hidden = v !== 'docs'; $('reqView').hidden = v !== 'reqs'; $('reqInboxBtn').classList.toggle('on', v === 'reqs'); if (v === 'reqs') { $('title').textContent = 'Feature requests for your tools'; loadMyRequests(); }
+  $('grid').hidden = v !== 'tools'; if ($('road')) $('road').hidden = v !== 'tools' || !roadLoaded; $('q').hidden = v !== 'tools'; $('rmaView').hidden = v !== 'rma'; $('logsView').hidden = v !== 'logs'; $('docsView').hidden = v !== 'docs'; $('reqView').hidden = v !== 'reqs'; $('kitView').hidden = v !== 'kit'; document.querySelector('#fieldNav [data-view=kit]').classList.toggle('on', v === 'kit'); if (v === 'kit') { $('title').textContent = 'Field Kit'; loadKit(); } $('reqInboxBtn').classList.toggle('on', v === 'reqs'); if (v === 'reqs') { $('title').textContent = 'Feature requests for your tools'; loadMyRequests(); }
   document.querySelectorAll('#inbox [data-view=rma]').forEach(b => b.classList.toggle('on', v === 'rma' && (b.dataset.mine === '1') === (rmaFilter === 'Mine')));
   document.querySelectorAll('#cats button').forEach(b => b.classList.toggle('on', v === 'tools' && b.dataset.cat === cat));
   if (v === 'rma') { $('title').textContent = 'RMA requests'; loadRma(); }
@@ -780,6 +853,128 @@ $('roadHead').addEventListener('click', e => {
 $('roadPrev').addEventListener('click', () => { roadFrom = addD(roadFrom, -7); loadRoad(); });
 $('roadNext').addEventListener('click', () => { roadFrom = addD(roadFrom, 7); loadRoad(); });
 $('roadToday').addEventListener('click', () => { roadFrom = mondayOf(isoD(new Date())); loadRoad(); });
+/* ---------- Field Kit ---------- */
+let kit = [], kitAdmin = false, kitFolder = 'All';
+const KIT_PART = 20 * 1024 * 1024;   // 20 MB parts, 3 at a time
+async function loadKit(){
+  try { const r = await fetch('/api/kit', {cache:'no-store'}); if (!r.ok) throw 0; const d = await r.json(); kit = d.files || []; kitAdmin = !!d.admin; }
+  catch { kit = []; }
+  renderKit();
+}
+function kitCan(f){ return kitAdmin || (me && f.uploaded_by === me); }
+function renderKit(){
+  $('kitCount').textContent = kit.length || '';
+  if (view !== 'kit') return;
+  const folders = [...new Set(kit.map(f => f.folder))].sort();
+  $('kitFolderList').innerHTML = folders.map(f => `<option value="${esc(f)}">`).join('');
+  if (kitFolder !== 'All' && !folders.includes(kitFolder)) kitFolder = 'All';
+  $('kitFolders').innerHTML = ['All'].concat(folders).map(f => `<button class="${f === kitFolder ? 'on' : ''}" data-kf="${esc(f)}">${esc(f)}</button>`).join('');
+  const q = $('kitQ').value.trim().toLowerCase();
+  const list = kit.filter(f => (kitFolder === 'All' || f.folder === kitFolder) && (!q || (f.name + ' ' + (f.version || '') + ' ' + (f.notes || '') + ' ' + f.folder).toLowerCase().includes(q)));
+  $('count').textContent = list.length + (list.length === 1 ? ' file' : ' files');
+  const pins = kit.filter(f => f.pinned);
+  $('kitPins').innerHTML = pins.map(f => `<div class="kit-pin"><div class="t"><b title="${esc(f.name)}">${esc(f.name)}</b><span>${esc(f.version || f.folder)} · ${fmtSize(f.size)}</span></div><a href="/api/kit/${esc(f.id)}/file" download>Download</a></div>`).join('');
+  $('kitRows').innerHTML = list.length ? list.map(f => `<tr data-id="${esc(f.id)}" style="cursor:default">
+      <td><button type="button" class="pin${f.pinned ? ' on' : ''}" title="${f.pinned ? 'Unpin from Site kit' : 'Pin to Site kit'}">${f.pinned ? '★' : '☆'}</button></td>
+      <td class="fn"><b>${esc(f.name)}</b>${f.notes ? `<small>${esc(f.notes)}</small>` : ''}</td>
+      <td class="ref">${esc(f.version || '—')}</td><td>${esc(f.folder)}</td><td style="white-space:nowrap">${fmtSize(f.size)}</td>
+      <td style="white-space:nowrap">${fmtWhen(f.uploaded)}<small style="display:block;color:var(--muted)">${esc(f.uploaded_by_name || '')}${f.downloads ? ' · ' + f.downloads + '↓' : ''}</small></td>
+      <td class="acts"><a class="dl" href="/api/kit/${esc(f.id)}/file" download>Download</a><button type="button" class="tl">Terminal link</button>${kitCan(f) ? '<button type="button" class="ed">Edit</button>' : ''}</td></tr>`).join('')
+    : `<tr><td colspan="7" style="color:var(--muted);padding:24px 12px">${kit.length ? 'No files match.' : 'Nothing here yet. Upload the files you take to every site.'}</td></tr>`;
+}
+$('kitQ').addEventListener('input', renderKit);
+$('kitFolders').addEventListener('click', e => { const b = e.target.closest('[data-kf]'); if (b) { kitFolder = b.dataset.kf; renderKit(); } });
+$('kitRows').addEventListener('click', async e => {
+  const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+  const f = kit.find(x => x.id === tr.dataset.id); if (!f) return;
+  if (e.target.closest('.pin')) {
+    const r = await fetch('/api/kit/' + f.id, {method:'PATCH', headers:{'content-type':'application/json'}, body: JSON.stringify({pinned: !f.pinned})});
+    if (r.ok) { f.pinned = f.pinned ? 0 : 1; renderKit(); }
+  } else if (e.target.closest('.tl')) kitLink(f);
+  else if (e.target.closest('.ed')) kitEditOpen(f);
+});
+// upload
+$('kitUpBtn').onclick = () => { const f = $('kitUp'); f.reset(); if (kitFolder !== 'All') f.folder.value = kitFolder; $('kitProg').hidden = true; $('kitMsg').textContent = ''; $('kitGo').disabled = false; $('kitDlg').showModal(); };
+$('kit-close').onclick = () => $('kitDlg').close();
+async function kitUploadOne(file, meta, onProg){
+  const st = await fetch('/api/kit/start', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({name: file.name, size: file.size, type: file.type, folder: meta.folder, version: meta.version, notes: meta.notes})});
+  if (!st.ok) throw new Error((await st.json().catch(() => ({}))).error || 'Could not start the upload');
+  const { id } = await st.json();
+  const n = Math.max(1, Math.ceil(file.size / KIT_PART)), parts = new Array(n), done = new Array(n).fill(0);
+  let next = 0;
+  async function worker(){
+    while (next < n) {
+      const i = next++, blob = file.slice(i * KIT_PART, Math.min(file.size, (i + 1) * KIT_PART));
+      for (let tries = 1; ; tries++) {
+        try {
+          const r = await fetch(`/api/kit/part?id=${id}&n=${i + 1}`, {method:'PUT', body: blob});
+          if (!r.ok) throw new Error('part ' + (i + 1));
+          parts[i] = await r.json(); done[i] = blob.size; onProg(done.reduce((a, b) => a + b, 0)); break;
+        } catch (err) { if (tries >= 4) throw err; await new Promise(res => setTimeout(res, 1000 * tries)); }
+      }
+    }
+  }
+  try {
+    await Promise.all([worker(), worker(), worker()]);
+    const c = await fetch('/api/kit/complete', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({id, parts})});
+    if (!c.ok) throw new Error('Could not finish the upload');
+  } catch (err) { fetch('/api/kit/abort', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({id})}); throw err; }
+}
+$('kitUp').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target, files = [...form.files.files], meta = { folder: form.folder.value.trim(), version: form.version.value.trim(), notes: form.notes.value.trim() };
+  if (!files.length) return;
+  $('kitGo').disabled = true; $('kitMsg').style.color = ''; $('kitMsg').textContent = '';
+  $('kitProg').hidden = false;
+  $('kitProg').innerHTML = files.map((f, i) => `<div class="pf" id="kp${i}">${esc(f.name)} · ${fmtSize(f.size)} <span></span><div class="bar"><i></i></div></div>`).join('');
+  let ok = 0;
+  for (let i = 0; i < files.length; i++) {
+    const row = $('kp' + i), bar = row.querySelector('i'), pct = row.querySelector('span');
+    try {
+      await kitUploadOne(files[i], meta, sent => { const p = Math.round(sent / files[i].size * 100); bar.style.width = p + '%'; pct.textContent = p + '%'; });
+      bar.style.width = '100%'; pct.textContent = 'done'; ok++;
+    } catch (err) { pct.textContent = 'failed: ' + err.message; pct.style.color = 'var(--err)'; }
+  }
+  $('kitMsg').textContent = ok + ' of ' + files.length + ' uploaded';
+  $('kitGo').disabled = false;
+  loadKit();
+  if (ok === files.length) setTimeout(() => $('kitDlg').close(), 900);
+});
+// edit
+let kitEditing = null;
+function kitEditOpen(f){
+  kitEditing = f; const form = $('kitEdit');
+  form.name.value = f.name; form.folder.value = f.folder; form.version.value = f.version || ''; form.notes.value = f.notes || '';
+  $('kite-sub').textContent = fmtSize(f.size) + ' · uploaded ' + fmtWhen(f.uploaded) + ' by ' + (f.uploaded_by_name || '');
+  $('kiteMsg').textContent = ''; $('kitEditDlg').showModal();
+}
+$('kite-close').onclick = () => $('kitEditDlg').close();
+$('kitEdit').addEventListener('submit', async e => {
+  e.preventDefault(); const form = e.target, f = kitEditing; if (!f) return;
+  const r = await fetch('/api/kit/' + f.id, {method:'PATCH', headers:{'content-type':'application/json'}, body: JSON.stringify({name: form.name.value, folder: form.folder.value, version: form.version.value, notes: form.notes.value})});
+  if (r.ok) { $('kitEditDlg').close(); loadKit(); } else { $('kiteMsg').style.color = 'var(--err)'; $('kiteMsg').textContent = (await r.json()).error || 'Save failed'; }
+});
+$('kitDel').onclick = async () => {
+  const f = kitEditing; if (!f || !confirm('Delete "' + f.name + '" from the Field Kit? This can\'t be undone.')) return;
+  const r = await fetch('/api/kit/' + f.id, {method:'DELETE'});
+  if (r.ok) { $('kitEditDlg').close(); loadKit(); } else { $('kiteMsg').style.color = 'var(--err)'; $('kiteMsg').textContent = (await r.json()).error || 'Delete failed'; }
+};
+// terminal link
+async function kitLink(f){
+  $('kitl-sub').textContent = f.name;
+  $('kitLinkBody').innerHTML = '<p>Making a link…</p>'; $('kitLinkDlg').showModal();
+  const r = await fetch('/api/kit/' + f.id + '/link', {method:'POST'});
+  if (!r.ok) { $('kitLinkBody').innerHTML = '<p style="color:var(--err)">' + esc((await r.json().catch(() => ({}))).error || 'Could not make a link') + '</p>'; return; }
+  const d = await r.json(), q = "'" + d.url.replace(/'/g, "'\\''") + "'", out = "'" + d.name.replace(/'/g, "'\\''") + "'";
+  const cmds = [['curl', `curl -fL -o ${out} ${q}`], ['wget', `wget -O ${out} ${q}`], ['Link', d.url]];
+  const exp = new Date(d.expires.replace(' ', 'T') + 'Z').toLocaleString('en-US', {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+  $('kitLinkBody').innerHTML = cmds.map(([k, c], i) => `<div><label>${k}</label><div class="cmd"><code>${esc(c)}</code><button type="button" data-cp="${i}">Copy</button></div></div>`).join('')
+    + `<p>Works without signing in until <b>${esc(exp)}</b> (24 hours). Anyone with it can download this file, so only paste it on the server.</p>`;
+  $('kitLinkBody').querySelectorAll('[data-cp]').forEach(b => b.onclick = () => { navigator.clipboard.writeText(cmds[+b.dataset.cp][1]); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1200); });
+}
+$('kitl-close').onclick = () => $('kitLinkDlg').close();
+['kitDlg', 'kitEditDlg', 'kitLinkDlg'].forEach(id => $(id).addEventListener('click', e => { if (e.target === $(id)) $(id).close(); }));
+$('fieldNav').addEventListener('click', e => { if (e.target.closest('[data-view=kit]')) showView('kit'); });
 const SAMPLE_LOGS = [
   {ref:'LOG-20261117-8X2P', created:'2026-11-17 19:12:00', status:'New', company:'Sample Arena', name:'Alex Lee', email:'alee@example.com', site:'DC-7', rma_ref:'', description:'Playout froze for about a second at 7:42 PM during the second period.', total_bytes: 734003200,
    files:[{name:'dc7-logs-2026-11-17.tar.gz', size:734003200, i:0, done:true}]}
@@ -866,6 +1061,7 @@ new MutationObserver(() => {
   } catch { tools = SAMPLE; $('banner').hidden = false; }
   render();
   loadRoad();
+  loadKit();
   loadRma();
   loadLogs();
   loadDocs();
