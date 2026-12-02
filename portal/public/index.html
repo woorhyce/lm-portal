@@ -97,6 +97,7 @@ dialog.wide{width:min(820px,94vw)}
 .guide blockquote{margin:0;padding:4px 14px;border-left:3px solid var(--accent);color:var(--muted)}
 .guide a{color:var(--accent)}.guide img{max-width:100%}
 nav .n.hot{background:var(--err);color:#fff;border-radius:99px;padding:0 7px;font-weight:600}
+.mc-admin{margin-top:18px}.mc-admin summary{cursor:pointer;font-weight:600;color:var(--ink-soft)}.mc-links a{margin-right:10px;white-space:nowrap}
 .rma-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .rma-filters button{background:var(--surface);border:1px solid var(--line);color:var(--ink-soft);font:600 12px var(--sans);padding:5px 12px;border-radius:99px;cursor:pointer}
 .rma-filters button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
@@ -266,7 +267,7 @@ td .lnk:hover,.doc-up .lnk:hover{color:var(--err)}
     <h3>LIBRARY</h3>
     <div id="cats"></div>
     <h3 class="recent">FIELD</h3>
-    <div id="fieldNav"><button data-view="kit">Field Kit<span class="n" id="kitCount"></span></button></div>
+    <div id="fieldNav"><button data-view="mycust">My customers<span class="n" id="myCustCount"></span></button><button data-view="kit">Field Kit<span class="n" id="kitCount"></span></button></div>
     <h3 class="recent">INBOX</h3>
     <div id="inbox"><button data-view="reqs" id="reqInboxBtn" hidden>Feature requests<span class="n" id="reqCount" title="New requests for your tools"></span></button><button data-view="rma" data-mine="0">RMA requests<span class="n" id="rmaCount" title="Not responded to yet"></span></button><button data-view="rma" data-mine="1">Assigned to me<span class="n" id="rmaMineCount" title="Open and assigned to you"></span></button><button data-view="logs">Log uploads<span class="n" id="logCount" title="New, not looked at yet"></span></button><button data-view="docs">Manuals &amp; release notes<span class="n" id="docCount"></span></button></div>
     <h3 class="recent">RECENTLY UPDATED</h3>
@@ -295,6 +296,19 @@ td .lnk:hover,.doc-up .lnk:hover{color:var(--err)}
       <div class="rma-filters" id="rmaFilters"></div>
       <div class="rma-wrap"><table class="rma"><thead><tr><th>Ref</th><th>Received</th><th>Company</th><th>Contact</th><th>Type</th><th>Units</th><th>Assigned</th><th>Status</th></tr></thead><tbody id="rmaRows"></tbody></table></div>
       <p class="rma-public">Customer form: <a id="rmaLink" target="_blank" rel="noopener"></a> <button class="notes-btn" id="rmaCopy">Copy link</button></p>
+    </div>
+    <div id="myCustView" hidden>
+      <div class="kit-bar">
+        <input type="search" id="mcQ" placeholder="Filter your customers" aria-label="Filter your customers">
+        <div class="rma-filters" id="mcFilters" style="margin:0"></div>
+        <a class="open" href="/venues/" style="margin-left:auto">Open Venue Tracker</a>
+      </div>
+      <div class="rma-wrap"><table class="rma"><thead><tr><th>Customer</th><th>Status</th><th>League</th><th>License</th><th>Code</th><th>Contact</th><th>Links</th></tr></thead><tbody id="mcRows"></tbody></table></div>
+      <p class="rma-public" id="mcNote"></p>
+      <details class="mc-admin" id="mcAdmin" hidden><summary>Link tracker names to portal accounts</summary>
+        <p class="rma-public" style="margin:8px 0">The Assignee column in the tracker uses first names. Pick whose account each name belongs to. A row assigned to “Paul/Rich” shows for both.</p>
+        <table class="rma"><thead><tr><th>Tracker name</th><th>Rows</th><th>Portal account</th></tr></thead><tbody id="mcPeople"></tbody></table>
+      </details>
     </div>
     <div id="kitView" hidden>
       <div class="kit-pins" id="kitPins"></div>
@@ -477,7 +491,7 @@ const isOpen = r => r.status !== 'Closed' && r.status !== 'Shipped';
 function showView(v){
   view = v;
   try { history.replaceState(null, '', v === 'kit' ? '#kit' : location.pathname); } catch {}
-  $('grid').hidden = v !== 'tools'; if ($('road')) $('road').hidden = v !== 'tools' || !roadLoaded; $('qWrap').hidden = v !== 'tools'; if (v !== 'tools') $('custPop').hidden = true; $('rmaView').hidden = v !== 'rma'; $('logsView').hidden = v !== 'logs'; $('docsView').hidden = v !== 'docs'; $('reqView').hidden = v !== 'reqs'; $('kitView').hidden = v !== 'kit'; document.querySelector('#fieldNav [data-view=kit]').classList.toggle('on', v === 'kit'); if (v === 'kit') { $('title').textContent = 'Field Kit'; loadKit(); } $('reqInboxBtn').classList.toggle('on', v === 'reqs'); if (v === 'reqs') { $('title').textContent = 'Feature requests for your tools'; loadMyRequests(); }
+  $('grid').hidden = v !== 'tools'; if ($('road')) $('road').hidden = v !== 'tools' || !roadLoaded; $('qWrap').hidden = v !== 'tools'; if (v !== 'tools') $('custPop').hidden = true; $('rmaView').hidden = v !== 'rma'; $('logsView').hidden = v !== 'logs'; $('docsView').hidden = v !== 'docs'; $('reqView').hidden = v !== 'reqs'; $('kitView').hidden = v !== 'kit'; $('myCustView').hidden = v !== 'mycust'; document.querySelector('#fieldNav [data-view=mycust]').classList.toggle('on', v === 'mycust'); if (v === 'mycust') { $('title').textContent = 'My customers'; loadMyCust(); } document.querySelector('#fieldNav [data-view=kit]').classList.toggle('on', v === 'kit'); if (v === 'kit') { $('title').textContent = 'Field Kit'; loadKit(); } $('reqInboxBtn').classList.toggle('on', v === 'reqs'); if (v === 'reqs') { $('title').textContent = 'Feature requests for your tools'; loadMyRequests(); }
   document.querySelectorAll('#inbox [data-view=rma]').forEach(b => b.classList.toggle('on', v === 'rma' && (b.dataset.mine === '1') === (rmaFilter === 'Mine')));
   document.querySelectorAll('#cats button').forEach(b => b.classList.toggle('on', v === 'tools' && b.dataset.cat === cat));
   if (v === 'rma') { $('title').textContent = 'RMA requests'; loadRma(); }
@@ -996,7 +1010,47 @@ async function kitLink(f){
 }
 $('kitl-close').onclick = () => $('kitLinkDlg').close();
 ['kitDlg', 'kitEditDlg', 'kitLinkDlg'].forEach(id => $(id).addEventListener('click', e => { if (e.target === $(id)) $(id).close(); }));
-$('fieldNav').addEventListener('click', e => { if (e.target.closest('[data-view=kit]')) showView('kit'); });
+$('fieldNav').addEventListener('click', e => { if (e.target.closest('[data-view=kit]')) showView('kit'); if (e.target.closest('[data-view=mycust]')) showView('mycust'); });
+let myCust = [], mcFilter = 'All', mcAdmin = false, mcNames = [];
+async function loadMyCust(){
+  try { const r = await fetch('/api/venues/mine', {cache:'no-store'}); if (!r.ok) throw 0; const d = await r.json(); myCust = d.customers || []; mcAdmin = !!d.admin; mcNames = d.names || []; }
+  catch { myCust = []; }
+  renderMyCust();
+  if (mcAdmin && view === 'mycust') loadPeople();
+}
+function renderMyCust(){
+  $('myCustCount').textContent = myCust.length || '';
+  if (view !== 'mycust') return;
+  const n = {All: myCust.length, Customers: myCust.filter(c => c.status === 'WIN').length, Targets: myCust.filter(c => c.status === 'TARGET').length};
+  $('mcFilters').innerHTML = Object.keys(n).map(k => `<button class="${k === mcFilter ? 'on' : ''}" data-mc="${k}">${k} ${n[k]}</button>`).join('');
+  const q = $('mcQ').value.trim().toLowerCase();
+  const rows = myCust.filter(c => (mcFilter === 'All' || (mcFilter === 'Customers' ? c.status === 'WIN' : c.status === 'TARGET'))
+    && (!q || [c.name, c.league, c.code, c.contact, c.license].join(' ').toLowerCase().includes(q)));
+  $('mcRows').innerHTML = rows.map(c => {
+    const contact = [c.contact, c.contact_email, c.contact_phone].filter(Boolean).map(esc).join(' · ');
+    const links = [c.folder ? `<a href="${esc(SP(c.folder))}" target="_blank" rel="noopener">Folder ↗</a>` : '', c.jira ? `<a href="${esc(c.jira)}" target="_blank" rel="noopener">Jira ↗</a>` : '',
+      c.drawing ? `<a href="${esc(c.drawing)}" target="_blank" rel="noopener">Drawing ↗</a>` : '', `<a href="/venues/#find=${encodeURIComponent(c.name)}">Tracker</a>`].join('');
+    return `<tr><td><b>${esc(c.name)}</b>${c.assignee && c.assignee.includes('/') ? `<div style="color:var(--muted);font-size:12px">Shared: ${esc(c.assignee)}</div>` : ''}</td>
+      <td>${c.status === 'WIN' ? 'Customer' : c.status === 'TARGET' ? 'Target' : 'Excluded'}</td><td>${esc(c.league)}${c.also.length ? '<div style="color:var(--muted);font-size:12px">' + esc(c.also.join(', ')) + '</div>' : ''}</td>
+      <td>${esc(c.license && c.license !== '—' ? c.license : '')}</td><td>${c.code ? `<code>${esc(c.code)}</code>` : ''}</td><td>${contact || '<span style="color:var(--muted)">—</span>'}</td><td class="mc-links">${links}</td></tr>`;
+  }).join('') || `<tr><td colspan="7" style="color:var(--muted)">${myCust.length ? 'Nothing matches.' : 'No customers are assigned to you yet.'}</td></tr>`;
+  $('mcNote').textContent = mcNames.length ? 'Showing rows assigned to ' + mcNames.map(x => x[0].toUpperCase() + x.slice(1)).join(', ') + ' in the Venue Tracker.' : 'Your account isn\'t linked to a tracker name yet. Ask a portal admin to link it.';
+  $('mcAdmin').hidden = !mcAdmin;
+}
+$('mcQ').addEventListener('input', renderMyCust);
+$('mcFilters').addEventListener('click', e => { const b = e.target.closest('[data-mc]'); if (b) { mcFilter = b.dataset.mc; renderMyCust(); } });
+async function loadPeople(){
+  try {
+    const d = await (await fetch('/api/venues/people', {cache:'no-store'})).json();
+    $('mcPeople').innerHTML = (d.people || []).map(p => `<tr><td>${esc(p.name)}</td><td>${p.n}</td><td><select data-person="${esc(p.name)}"><option value="">Not linked (first-name match)</option>${(d.users || []).map(u => `<option value="${esc(u.email)}"${u.email === p.email ? ' selected' : ''}>${esc(u.name || u.email)} · ${esc(u.email)}</option>`).join('')}</select></td></tr>`).join('');
+  } catch {}
+}
+$('mcPeople').addEventListener('change', async e => {
+  const sel = e.target.closest('[data-person]'); if (!sel) return;
+  sel.disabled = true;
+  try { await fetch('/api/venues/people', {method: 'PUT', headers: {'content-type': 'application/json'}, body: JSON.stringify({name: sel.dataset.person, email: sel.value})}); } catch {}
+  sel.disabled = false; loadMyCust();
+});
 /* ---------- Customer lookup in the home search (Venue Tracker database) ---------- */
 let custTimer = null, custSeq = 0;
 const SP = f => 'https://evertz1.sharepoint.com/sites/DCProductGroup/Shared%20Documents/Forms/AllItems.aspx?id=%2Fsites%2FDCProductGroup%2FShared%20Documents%2FCustomers%2F' + encodeURIComponent(f);
@@ -1014,13 +1068,13 @@ function custCard(c){
 }
 async function custLookup(q){
   const my = ++custSeq;
-  let res = [];
-  try { const r = await fetch('/api/venues/search?q=' + encodeURIComponent(q), {cache:'no-store'}); if (r.ok) res = (await r.json()).results || []; } catch {}
+  let res = [], empty = false;
+  try { const r = await fetch('/api/venues/search?q=' + encodeURIComponent(q), {cache:'no-store'}); if (r.ok) { const d = await r.json(); res = d.results || []; empty = !!d.empty; } } catch {}
   if (my !== custSeq || $('q').value.trim() !== q) return;
   const toolsHit = tools.some(t => (t.name + ' ' + t.category + ' ' + t.description).toLowerCase().includes(q.toLowerCase()));
-  if (!res.length && toolsHit) { $('custPop').hidden = true; return; }
+  if (!res.length && !empty && toolsHit) { $('custPop').hidden = true; return; }
   $('custPop').innerHTML = `<div class="cust-h">Customers <a href="/venues/">Open Venue Tracker →</a></div>`
-    + (res.length ? res.map(custCard).join('') : '<div class="cust-none">No customer or target matches “' + esc(q) + '”.</div>');
+    + (res.length ? res.map(custCard).join('') : empty ? '<div class="cust-none">The venue database is empty. Open the <a href="/venues/">Venue Tracker</a> as an admin and click “Load it into the portal”.</div>' : '<div class="cust-none">No customer or target matches “' + esc(q) + '”.</div>');
   $('custPop').hidden = false;
 }
 $('q').addEventListener('input', () => {
@@ -1118,7 +1172,7 @@ new MutationObserver(() => {
   } catch { tools = SAMPLE; $('banner').hidden = false; }
   render();
   loadRoad();
-  loadKit();
+  loadKit(); loadMyCust();
   if (location.hash === '#kit') showView('kit');   // evertz.app/#kit opens the Field Kit
   loadRma();
   loadLogs();
