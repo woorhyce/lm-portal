@@ -478,6 +478,7 @@ export default {
       const VF = ["status", "license", "assignee", "code", "contact", "contact_email", "contact_phone", "notes", "type", "why", "folder", "jira", "drawing"];
       await env.DB.batch([
         env.DB.prepare("CREATE TABLE IF NOT EXISTS venue_groups (id TEXT PRIMARY KEY, group_name TEXT, kind TEXT, league_name TEXT, ord INTEGER, subdivider TEXT)"),
+        env.DB.prepare("CREATE TABLE IF NOT EXISTS venue_people (name TEXT PRIMARY KEY COLLATE NOCASE, email TEXT NOT NULL)"),
         env.DB.prepare("CREATE TABLE IF NOT EXISTS venues (vid TEXT PRIMARY KEY, grp TEXT NOT NULL, idx INTEGER, name TEXT NOT NULL, status TEXT, license TEXT, assignee TEXT, code TEXT, contact TEXT, contact_email TEXT, contact_phone TEXT, notes TEXT, type TEXT, why TEXT, folder TEXT, jira TEXT, drawing TEXT, updated TEXT, updated_by TEXT)"),
       ]);
       const me = await env.DB.prepare("SELECT role, name FROM users WHERE email = ?1").bind(email).first();
@@ -496,6 +497,55 @@ export default {
           if (g.kind === "roster") { o.team = r.name; g.teams.push(o); } else { o.customer = r.name; g.rows.push(o); }
         }
         return json({ leagues, count: rows.length, admin: !!(me && me.role === "admin") });
+      }
+      // the customers assigned to whoever is signed in. Tracker names ("Brandon", "Paul/Rich") link to
+      // accounts through venue_people; with no link, the first word of the user's portal name is used.
+      const shape = (r) => ({ vid: r.vid, name: r.name, status: r.kind === "roster" ? r.status : r.kind === "other" ? "WIN" : "EXCLUDED",
+        league: r.kind === "roster" ? (r.group_name === "NCAA" ? "NCAA · " + r.league_name : r.league_name) : r.kind === "other" ? "Other / Standalone" : "Excluded",
+        also: [], license: r.license, assignee: r.assignee, code: r.code, contact: r.contact, contact_email: r.contact_email, contact_phone: r.contact_phone,
+        notes: r.notes, folder: r.folder, jira: r.jira, drawing: r.drawing });
+      const tokens = (a) => String(a || "").split(/\s*(?:\/|,|&|\band\b)\s*/i).map((x) => x.trim().toLowerCase()).filter((x) => x && x !== "—" && x !== "unassigned");
+      if (url.pathname === "/api/venues/mine" && request.method === "GET") {
+        const who = (url.searchParams.get("as") && me && me.role === "admin") ? url.searchParams.get("as").toLowerCase() : email;
+        const linked = (await env.DB.prepare("SELECT name, email FROM venue_people").all()).results;
+        const names = new Set(linked.filter((l) => l.email.toLowerCase() === who).map((l) => l.name.toLowerCase()));
+        if (!names.size) {
+          const u = await env.DB.prepare("SELECT name FROM users WHERE email = ?1").bind(who).first();
+          const first = String((u && u.name) || who.split("@")[0]).trim().split(/[\s.]+/)[0].toLowerCase();
+          // only fall back to the first name if nobody else has been linked to it
+          if (first && !linked.some((l) => l.name.toLowerCase() === first)) names.add(first);
+        }
+        const { results } = await env.DB.prepare(
+          "SELECT v.*, g.league_name, g.group_name, g.kind, g.ord FROM venues v LEFT JOIN venue_groups g ON g.id = v.grp WHERE coalesce(v.assignee,'') <> '' ORDER BY g.ord, v.idx").all();
+        const seen = new Map(), out = [];
+        for (const r of results) {
+          if (!tokens(r.assignee).some((t) => names.has(t))) continue;
+          const k = r.name.toLowerCase();
+          if (seen.has(k)) { if (r.league_name) seen.get(k).also.push(r.league_name); continue; }
+          const o = shape(r); seen.set(k, o); out.push(o);
+        }
+        return json({ names: [...names], customers: out, admin: !!(me && me.role === "admin") });
+      }
+      // admin: which tracker name belongs to which portal account
+      if (url.pathname === "/api/venues/people" && request.method === "GET") {
+        if (!(me && me.role === "admin")) return json({ error: "Admins only" }, 403);
+        const all = new Map();
+        for (const r of (await env.DB.prepare("SELECT assignee FROM venues").all()).results)
+          for (const t of String(r.assignee || "").split(/\s*(?:\/|,|&|\band\b)\s*/i).map((x) => x.trim()).filter((x) => x && x !== "—" && x.toLowerCase() !== "unassigned")) {
+            const k = t.toLowerCase(); all.set(k, { name: all.has(k) ? all.get(k).name : t, n: (all.has(k) ? all.get(k).n : 0) + 1 });
+          }
+        const linked = (await env.DB.prepare("SELECT name, email FROM venue_people").all()).results;
+        const users = (await env.DB.prepare("SELECT email, name FROM users ORDER BY name").all()).results;
+        return json({ people: [...all.values()].sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ ...p, email: (linked.find((l) => l.name.toLowerCase() === p.name.toLowerCase()) || {}).email || "" })), users });
+      }
+      if (url.pathname === "/api/venues/people" && request.method === "PUT") {
+        if (!(me && me.role === "admin")) return json({ error: "Admins only" }, 403);
+        const b = await request.json().catch(() => ({}));
+        const name = String(b.name || "").trim().slice(0, 60), to = String(b.email || "").trim().toLowerCase();
+        if (!name) return json({ error: "Name needed" }, 400);
+        if (!to) await env.DB.prepare("DELETE FROM venue_people WHERE name = ?1").bind(name).run();
+        else await env.DB.prepare("INSERT INTO venue_people (name, email) VALUES (?1, ?2) ON CONFLICT(name) DO UPDATE SET email = excluded.email").bind(name, to).run();
+        return json({ ok: true });
       }
       // quick lookup for the home page search
       if (url.pathname === "/api/venues/search" && request.method === "GET") {
@@ -516,6 +566,10 @@ export default {
             league: r.kind === "roster" ? (r.group_name === "NCAA" ? "NCAA · " + r.league_name : r.league_name) : r.kind === "other" ? "Other / Standalone" : "Excluded",
             also: [], license: r.license, assignee: r.assignee, code: r.code, contact: r.contact, contact_email: r.contact_email, contact_phone: r.contact_phone,
             notes: r.notes, folder: r.folder, jira: r.jira, drawing: r.drawing });
+        }
+        if (!out.length) {
+          const have = await env.DB.prepare("SELECT COUNT(*) AS n FROM venues").first();
+          if (!have || !have.n) return json({ results: [], empty: true });
         }
         return json({ results: out.slice(0, 12) });
       }
