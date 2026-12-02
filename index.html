@@ -1,0 +1,2096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DreamCatcher Venue Tracker</title>
+<link rel="icon" href="/favicon.ico">
+<script>try{var t=localStorage.getItem('lmvt-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+  :root{
+    --ink:#1f2530; --ink-soft:#5a5f68; --line:#dad6ce; --line-soft:#e9e5de;
+    --bg:#f5f3ee; --surface:#ffffff; --rail-bg:#ece8e0;
+    --accent:#1b2a41; --accent-ink:#1b2a41; --accent-soft:#e1e7f0;
+    --warn:#b3713f; --warn-ink:#6d4322; --warn-soft:#f3e5d7;
+    --good:#3f7a58; --good-soft:#e2efe6; --header-fill:#e6e0d5;
+    --banner:#1b2a41; --save:var(--banner); --save-hover:#26395a;
+    --focus:#1b2a41; --blue:#5aaee8; --bar-h:44px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --ink:#eef1f6; --ink-soft:#aab3c2; --line:#333e4f; --line-soft:#26303e;
+      --bg:#11151d; --surface:#171d27; --rail-bg:#161b24;
+      --accent:#8fb3e8; --accent-ink:#cfe0f7; --accent-soft:#1d2a3d;
+      --warn:#d39263; --warn-ink:#f0dcc8; --warn-soft:#35251a;
+      --banner:#0e1624; --save:var(--accent); --save-hover:#b3cdf0;
+      --good:#7fce9d; --good-soft:#173125; --header-fill:#232a35;
+      --focus:#8fb3e8; --blue:#7cc0f0;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --ink:#eef1f6; --ink-soft:#aab3c2; --line:#333e4f; --line-soft:#26303e;
+    --bg:#11151d; --surface:#171d27; --rail-bg:#161b24;
+    --accent:#8fb3e8; --accent-ink:#cfe0f7; --accent-soft:#1d2a3d;
+    --warn:#d39263; --warn-ink:#f0dcc8; --warn-soft:#35251a;
+    --banner:#0e1624; --save:var(--accent); --save-hover:#b3cdf0;
+    --good:#7fce9d; --good-soft:#173125; --header-fill:#232a35;
+    --focus:#8fb3e8; --blue:#7cc0f0;
+    color-scheme: dark;
+  }
+
+  *{box-sizing:border-box} [hidden]{display:none !important}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:.85rem;line-height:1.45}
+  .mono,.num{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+  a{color:var(--accent-ink)}
+  h1,h2,h3{margin:0}
+  button{font:inherit}
+  button:focus-visible,input:focus,select:focus{outline:2px solid var(--focus);outline-offset:1px}
+
+  /* ---------- banner ---------- */
+  .identity-bar{position:sticky;top:0;z-index:40;background:var(--banner);color:#fff;padding:10px 18px;min-height:var(--bar-h);display:flex;align-items:center;gap:14px}
+  .identity-brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .brand-logo{height:21px;width:auto;display:block;flex:none}
+  .brand-suffix{color:rgba(255,255,255,.72);font-family:"IBM Plex Mono",monospace;font-size:.7rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;padding-left:12px;border-left:1px solid rgba(255,255,255,.22);white-space:nowrap}
+  .theme-switch{margin-left:auto;display:inline-flex;align-items:center;gap:8px;background:none;border:none;color:rgba(255,255,255,.72);font-family:"IBM Plex Mono",monospace;font-size:.66rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;padding:4px 2px}
+  .theme-switch svg{width:14px;height:14px}
+  .theme-switch .ts-track{position:relative;width:34px;height:18px;border-radius:99px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);transition:background .12s}
+  .theme-switch .ts-knob{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .12s}
+  .theme-switch[aria-checked="true"] .ts-track{background:#3d8bea;border-color:#3d8bea}
+  .theme-switch[aria-checked="true"] .ts-knob{left:18px}
+  .theme-switch .ts-light,.theme-switch .ts-dark{display:inline-flex;align-items:center;gap:5px}
+  .theme-switch[aria-checked="false"] .ts-light,.theme-switch[aria-checked="true"] .ts-dark{color:#fff}
+  .theme-switch:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:4px}
+
+  /* ---------- shell + rail ---------- */
+  .shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - var(--bar-h))}
+  .railnav{background:var(--rail-bg);border-right:1px solid var(--line);position:sticky;top:var(--bar-h);height:calc(100vh - var(--bar-h));display:flex;flex-direction:column}
+  .rail-group{font-family:"IBM Plex Mono",monospace;font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);padding:16px 16px 6px}
+  .rail-item{display:flex;align-items:center;gap:10px;width:100%;padding:11px 16px;border:none;border-bottom:1px solid var(--line-soft);background:transparent;color:var(--ink);font-size:.82rem;font-weight:600;text-align:left;cursor:pointer}
+  .rail-item svg{width:20px;height:20px;flex:none;color:var(--accent-ink)}
+  .rail-item:hover{background:var(--line-soft)}
+  .rail-item[aria-current="true"]{background:var(--accent-soft)}
+  .rail-badge{margin-left:auto;min-width:16px;height:16px;padding:0 5px;border-radius:99px;background:var(--warn-soft);color:var(--warn-ink);font-size:.6rem;font-weight:700;line-height:16px;text-align:center;flex:none;opacity:.9}
+  .rail-foot{margin-top:auto;border-top:1px solid var(--line);padding:10px 16px 12px;font-size:.62rem;color:var(--ink-soft);text-align:center;line-height:1.5}
+
+  .content{padding:24px 16px 60px;min-width:0}
+  .wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+
+  /* ---------- masthead ---------- */
+  .masthead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:2px solid var(--banner);padding-bottom:12px;margin-bottom:4px}
+  .masthead h1{font-size:1.5rem;font-weight:600;letter-spacing:-0.01em}
+  .masthead-actions{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
+  .draft-when{font-size:.7rem;color:var(--ink-soft);white-space:nowrap}
+  .pill-btn,.tool-reset-btn,.draft-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border-radius:99px;font-size:.78rem;font-weight:600;white-space:nowrap;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+  .tool-reset-btn{color:var(--ink-soft);background:transparent;border:1px solid var(--line)}
+  .tool-reset-btn:hover{color:var(--ink);background:var(--surface);border-color:var(--ink-soft)}
+  .tool-reset-btn.confirm-armed{background:#c0392b;border-color:#c0392b;color:#fff}
+  .draft-btn{color:#fff;background:var(--save);border:1px solid var(--save);box-shadow:0 1px 2px rgba(20,40,90,.18)}
+  .draft-btn:hover{background:var(--save-hover)}
+  :root[data-theme="dark"] .draft-btn{color:#0b1422}
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .draft-btn{color:#0b1422} }
+  .tool-reset-btn svg,.draft-btn svg{width:14px;height:14px}
+
+  /* ---------- toolbar: search + filter (sticky under the banner) ---------- */
+  .toolbar{position:sticky;top:var(--bar-h);z-index:30;background:var(--bg);display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0;margin:-8px 0 0}
+  .search{flex:1 1 360px;min-width:200px;position:relative}
+  .search > svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--ink-soft);pointer-events:none}
+  .search-pill{width:100%;font-family:"IBM Plex Mono",monospace;font-size:.8rem;padding:7px 34px 7px 34px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+  .search-clear{position:absolute;top:50%;right:6px;transform:translateY(-50%);width:22px;height:22px;border:none;background:transparent;color:var(--ink-soft);cursor:pointer;border-radius:50%;display:none;align-items:center;justify-content:center}
+  .search-clear svg{width:12px;height:12px}
+  .search-clear:hover{background:var(--line-soft);color:var(--ink)}
+  .search.has-value .search-clear{display:flex}
+  .spotlight{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:35;max-height:360px;overflow-y:auto;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.18);display:none}
+  .spotlight.show{display:block}
+  .spotlight-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:.8rem}
+  .spotlight-item.active,.spotlight-item:hover{background:var(--accent-soft)}
+  .spotlight-item .si-name{font-weight:600;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .spotlight-item .si-context{font-size:.72rem;color:var(--ink-soft);white-space:nowrap;flex:none;max-width:170px;overflow:hidden;text-overflow:ellipsis}
+  .spotlight-item .si-code{font-family:"IBM Plex Mono",monospace;font-size:.66rem;color:var(--ink-soft);white-space:nowrap;flex:none;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+  .spotlight-item .si-who{font-size:.72rem;color:var(--ink-soft);white-space:nowrap;flex:none;min-width:74px;text-align:right}
+  .spotlight-empty{padding:16px;color:var(--ink-soft);font-size:.8rem;text-align:center}
+  .spotlight-hint{padding:6px 10px 4px;font-family:"IBM Plex Mono",monospace;color:var(--ink-soft);font-size:.62rem;text-transform:uppercase;letter-spacing:.08em}
+
+  .yn{display:flex;gap:6px;flex-wrap:wrap}
+  .yn button{flex:none;font-size:.78rem;font-weight:600;padding:7px 12px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+  .yn button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  :root[data-theme="dark"] .yn button.active{color:#0b1422}
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .yn button.active{color:#0b1422} }
+
+  /* ---------- cards, labels ---------- */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px 18px;min-width:0}
+  .card-flush{padding:14px 0 6px}
+  .card-flush > .card-top{padding:0 18px}
+  .card-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .card-top .section-label{flex:1;margin:0}
+  .section-label{font-family:"IBM Plex Mono",monospace;font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .section-label::after{content:"";flex:1;height:1px;background:var(--line-soft)}
+  .section-label .count{order:2;color:var(--ink-soft);letter-spacing:.06em;text-transform:none}
+  .card-hint{font-size:.74rem;color:var(--ink-soft);margin:0 0 10px}
+  .empty-state{font-size:.8rem;color:var(--ink-soft);padding:18px 0;text-align:center}
+
+  /* ---------- overview tiles ---------- */
+  .overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+  .tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+  .tile-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .tile .label{font-family:"IBM Plex Mono",monospace;font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
+  .tile .pct{font-family:"IBM Plex Mono",monospace;font-size:.74rem;font-weight:600}
+  .tile .value{font-family:"IBM Plex Mono",monospace;font-size:1.25rem;font-weight:600}
+  .tile .value small{color:var(--ink-soft);font-weight:400;font-size:.8rem}
+  .tile .note{font-size:.72rem;color:var(--ink-soft);font-weight:600}
+  .meter{height:6px;border-radius:99px;background:var(--line-soft);overflow:hidden}
+  .meter span{display:block;height:100%;border-radius:99px;background:var(--accent)}
+  .overview-note{font-size:.72rem;color:var(--ink-soft);margin-top:-8px}
+
+  /* ---------- tables ---------- */
+  .scoretable-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse}
+  th{font-family:"IBM Plex Mono",monospace;font-size:.62rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:5px 10px;border-bottom:1px solid var(--line-soft);vertical-align:middle;font-size:.8rem}
+  tr:last-child td{border-bottom:none}
+  th:first-child,td:first-child{padding-left:18px}
+  th:last-child,td:last-child{padding-right:18px}
+  td.num,th.num{text-align:right;white-space:nowrap}
+  tr.group-row td{background:var(--bg);font-family:"IBM Plex Mono",monospace;font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:600;padding-top:9px;padding-bottom:7px}
+  tr.total-row td{background:var(--header-fill);font-weight:700}
+  .pct-cell{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+  .pct-cell .meter{width:56px;height:5px}
+  .td-muted{color:var(--ink-soft)}
+  .code-val{font-family:"IBM Plex Mono",monospace;font-size:.72rem;white-space:nowrap}
+  .why{color:var(--ink-soft);font-size:.76rem}
+  td.license-td{min-width:118px}
+  td.assignee-td{min-width:110px}
+
+  /* ---------- league accordions ---------- */
+  .accordion{display:flex;flex-direction:column;gap:8px}
+  .lg{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .lg-head{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;user-select:none}
+  .lg-head:hover{background:var(--line-soft)}
+  .lg-head:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+  .lg-head .chev{width:8px;height:8px;border-right:2px solid var(--ink-soft);border-bottom:2px solid var(--ink-soft);transform:rotate(-45deg);transition:transform .15s ease;flex:none}
+  .lg[data-open="true"] .chev{transform:rotate(45deg)}
+  .lg[data-open="true"] .lg-head{background:var(--bg)}
+  .lg-name{font-weight:600;font-size:.86rem;flex:1 1 auto;min-width:120px}
+  .lg-stat{font-family:"IBM Plex Mono",monospace;font-size:.72rem;color:var(--ink-soft);white-space:nowrap}
+  .lg-bar{width:70px;height:6px;border-radius:99px;background:var(--line-soft);overflow:hidden;flex:none}
+  .lg-bar span{display:block;height:100%;border-radius:99px}
+  .lg-body{border-top:1px solid var(--line);display:none;overflow-x:auto}
+  .lg[data-open="true"] .lg-body{display:block}
+  .lg.is-unassigned .lg-name{color:var(--ink-soft);font-style:italic}
+
+  /* ---------- badges ---------- */
+  .status-pill{display:inline-block;font-size:.64rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:99px;white-space:nowrap}
+  .status-pill.win{background:var(--good-soft);color:var(--good)}
+  .status-pill.target{background:var(--line-soft);color:var(--ink-soft)}
+  .lic{display:inline-block;font-size:.7rem;font-weight:700;padding:2px 9px;border-radius:99px;white-space:nowrap;background:var(--line-soft);color:var(--ink-soft)}
+  .lic.current{background:var(--good-soft);color:var(--good)}
+  .lic.dcone{background:var(--accent-soft);color:var(--accent-ink)}
+  .lic.lapsed{background:var(--warn-soft);color:var(--warn-ink)}
+
+  /* ---------- edit controls (only once a table is unlocked) ---------- */
+  .icon-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink-soft);border-radius:6px;width:28px;height:28px;cursor:pointer;padding:0}
+  .icon-btn svg{width:14px;height:14px}
+  .icon-btn:hover{color:var(--ink);border-color:var(--ink-soft)}
+  .icon-btn.is-on{color:var(--good);border-color:var(--good);background:var(--good-soft)}
+  .status-toggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+  .status-toggle .track{width:34px;height:18px;border-radius:99px;background:var(--line);position:relative;transition:background .12s;flex:none}
+  .status-toggle .track::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .12s}
+  .status-toggle.on .track{background:var(--good)}
+  .status-toggle.on .track::after{left:18px}
+  .status-toggle .toggle-label{font-size:.68rem;font-weight:700;letter-spacing:.05em;color:var(--ink-soft)}
+  .status-toggle.on .toggle-label{color:var(--good)}
+  .status-toggle:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:99px}
+  select.license-select,input.assignee-input,input.text-input{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:5px 8px;width:100%;min-width:96px}
+
+  /* ---------- link icons + tooltip ---------- */
+  .links{display:inline-flex;align-items:center;gap:10px}
+  .links a,.links span{display:inline-flex;text-decoration:none}
+  .links svg{width:15px;height:15px}
+  .ico-folder{color:var(--accent-ink)}
+  .ico-nofolder{color:var(--warn);cursor:default}
+  .ico-drawing{color:var(--good)}
+  .qtip{position:relative;cursor:help}
+  .qtip-hint{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;margin-left:4px;border-radius:50%;background:var(--line-soft);border:1px solid var(--line);color:var(--ink-soft);font-size:9px;font-style:normal;font-weight:700;line-height:1;vertical-align:1px}
+  .qtip::after{content:attr(data-tip);position:absolute;left:0;bottom:calc(100% + 6px);background:var(--banner);color:#fff;padding:5px 9px;border-radius:6px;font-size:.68rem;font-weight:600;white-space:nowrap;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 100ms ease 120ms;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:60}
+  .qtip:hover::after,.qtip:focus-visible::after{opacity:1;visibility:visible}
+
+  .row-flash{animation:flash 900ms ease}
+  @keyframes flash{0%{background:var(--accent-soft)}100%{background:transparent}}
+  .hit td{box-shadow:inset 0 1px 0 var(--accent),inset 0 -1px 0 var(--accent);background:var(--accent-soft)}
+
+  /* ---------- legend, alerts, toast, footer ---------- */
+  .legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:.74rem;color:var(--ink-soft);align-items:center}
+  .legend b{font-family:"IBM Plex Mono",monospace;font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+  .alert-list{margin:0;padding:8px 14px;border-left:5px solid var(--warn);background:var(--warn-soft);border-radius:0 6px 6px 0;color:var(--warn-ink);font-size:.78rem;line-height:1.55;white-space:pre-wrap}
+  .sources{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:.8rem}
+  .toast{position:fixed;left:50%;top:calc(var(--bar-h) + 12px);transform:translateX(-50%);z-index:60;width:min(440px,calc(100vw - 32px));background:var(--banner);color:#fff;border-radius:10px;padding:12px 16px;box-shadow:0 12px 32px rgba(0,0,0,.28);font-size:.8rem}
+  .toast h3{margin:0;font-size:.86rem;display:flex;align-items:center;gap:8px}
+  .toast h3 svg{width:16px;height:16px;color:#8fd3a8;flex:none}
+  .toast .toast-foot{margin-top:4px;font-size:.7rem;color:rgba(255,255,255,.65)}
+  footer{color:var(--ink-soft);font-size:.72rem;padding-top:8px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
+  @media (max-width:880px){
+    .shell{grid-template-columns:minmax(0,1fr)}
+    .railnav{position:static;height:auto;flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line)}
+    .rail-group,.rail-foot{display:none}
+    .rail-item{flex:0 0 78px;flex-direction:column;gap:4px;padding:8px 4px;font-size:.64rem;text-align:center;border-bottom:none;border-right:1px solid var(--line-soft);position:relative}
+    .rail-item .rail-badge{position:absolute;top:4px;right:6px}
+    .toolbar{position:static}
+  }
+  @media (max-width:520px){
+    .theme-switch .ts-word,.brand-suffix{display:none}
+    .lg-head{flex-wrap:wrap}
+  }
+</style>
+</head>
+<body>
+<header class="identity-bar">
+  <a class="identity-brand" href="/" title="Back to the Tool Library" style="text-decoration:none;color:inherit"><svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 181.40 20" role="img" aria-label="Live Media"><g transform="translate(7,5)" fill="none" stroke-width="1.45" stroke-linecap="square" stroke-linejoin="round"><path d="M0,0 V7.4 Q0,10 2.6,10 H17" transform="translate(0.00,0)" stroke="#ffffff"/><path d="M0,0 V10" transform="translate(21.60,0)" stroke="#ffffff"/><path d="M0,0 L8.5,10 L17,0" transform="translate(26.20,0)" stroke="#ffffff"/><path d="M17,0 H2.6 Q0,0 0,2.6 V7.4 Q0,10 2.6,10 H17" transform="translate(47.80,0)" stroke="#ffffff"/><path d="M0,5.0 H14" transform="translate(47.80,0)" stroke="#ffffff"/><path d="M0,5.0 H7" transform="translate(69.40,0)" stroke="#3d8bea"/><path d="M0,10 V2.6 Q0,0 2.6,0 H14.4 Q17,0 17,2.6 V10" transform="translate(81.00,0)" stroke="#3d8bea"/><path d="M8.5,0 V10" transform="translate(81.00,0)" stroke="#3d8bea"/><path d="M17,0 H2.6 Q0,0 0,2.6 V7.4 Q0,10 2.6,10 H17" transform="translate(102.60,0)" stroke="#3d8bea"/><path d="M0,5.0 H14" transform="translate(102.60,0)" stroke="#3d8bea"/><path d="M0,0 H14.4 Q17,0 17,2.6 V7.4 Q17,10 14.4,10 H0 Z" transform="translate(124.20,0)" stroke="#3d8bea"/><path d="M0,0 V10" transform="translate(145.80,0)" stroke="#3d8bea"/><path d="M0,10 V2.6 Q0,0 2.6,0 H14.4 Q17,0 17,2.6 V10" transform="translate(150.40,0)" stroke="#3d8bea"/><path d="M0,5.8 H17" transform="translate(150.40,0)" stroke="#3d8bea"/></g></svg><span class="brand-suffix">Venue Tracker</span></a>
+  <button class="theme-switch" id="themeSwitch" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+    <span class="ts-light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="ts-word">Light</span></span>
+    <span class="ts-track"><span class="ts-knob"></span></span>
+    <span class="ts-dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span class="ts-word">Dark</span></span>
+  </button>
+</header>
+
+<div class="shell">
+  <nav class="railnav" id="rail" aria-label="Views">
+    <div class="rail-group">Venues</div>
+    <button type="button" class="rail-item" data-view="customers" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3"/></svg><span>Customers &amp; Targets</span></button>
+    <button type="button" class="rail-item" data-view="scorecard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Scorecard</span></button>
+    <button type="button" class="rail-item" data-view="assignee"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20"/></svg><span>By Assignee</span><span class="rail-badge" id="unassignedBadge" title="Customers with no assignee" hidden></span></button>
+    <div class="rail-group">Other Tools</div>
+    <button type="button" class="rail-item" data-view="sources"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg><span>Keeping This Current</span></button>
+    <div class="rail-foot" id="versionFoot"></div>
+  </nav>
+
+  <main class="content">
+    <div class="wrap">
+      <div class="masthead">
+        <h1 id="pageTitle">Customers &amp; Targets</h1>
+        <button type="button" class="tool-reset-btn" id="resetBtn" hidden title="Throw away edits saved in this browser and go back to the data this file shipped with"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Reset</span></button>
+        <span class="draft-when" id="saveWhen">Not saved yet</span>
+        <div class="masthead-actions">
+          <button type="button" class="draft-btn" id="exportBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Export</button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="search" id="searchWrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input type="text" class="search-pill" id="searchInput" placeholder="Find a team, school, assignee or code…" autocomplete="off">
+          <button type="button" class="search-clear" id="searchClear" title="Clear search" aria-label="Clear search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          <div class="spotlight" id="spotlight"></div>
+        </div>
+        <div class="yn" id="filterToggle" role="group" aria-label="Show">
+          <button type="button" class="active" data-filter="both">All</button>
+          <button type="button" data-filter="current">Current customers</button>
+          <button type="button" data-filter="target">Targets</button>
+        </div>
+      </div>
+
+      <div class="alert-list" id="debugBanner" hidden></div>
+
+      <section class="overview" id="overview"></section>
+      <div class="overview-note" id="overviewNote"></div>
+
+      <section class="card card-flush" id="people">
+        <div class="card-top"><div class="section-label">Assignees <span class="count" id="peopleSub"></span></div></div>
+        <div class="accordion" id="peopleAccordion" style="padding:0 14px 10px;"></div>
+      </section>
+
+      <section class="card card-flush" id="scorecard">
+        <div class="card-top"><div class="section-label">League &amp; Conference Scorecard</div></div>
+        <div class="scoretable-wrap"><div class="empty-state" id="scoreSkeleton">Loading…</div><table id="scoreTable" style="display:none"><thead><tr><th>League / Conference</th><th class="num">Wins</th><th class="num">Total</th><th class="num">% Won</th><th class="num">% Licensed</th></tr></thead><tbody id="scoreBody"></tbody></table></div>
+      </section>
+
+      <section id="grp-pro"><div class="section-label">Pro Leagues</div><div class="accordion" id="acc-pro"></div></section>
+      <section id="grp-fbs"><div class="section-label">NCAA · FBS Conferences</div><div class="accordion" id="acc-fbs"></div></section>
+      <section id="grp-fcs"><div class="section-label">NCAA · FCS Conferences <span class="count">* includes Basketball-Only D1 programs</span></div><div class="accordion" id="acc-fcs"></div></section>
+
+      <section class="card card-flush" id="other">
+        <div class="card-top"><div class="section-label">Other / Standalone Venues</div><span id="otherEditHost"></span></div>
+        <div class="scoretable-wrap"><table id="otherTable" style="display:none"><thead><tr><th>Customer</th><th>Status</th><th>Type</th><th>License</th><th>Assignee</th><th>Contact</th><th>Links</th><th>Customer Code</th></tr></thead><tbody id="otherBody"></tbody></table></div>
+      </section>
+
+      <section class="card card-flush" id="excluded">
+        <div class="card-top"><div class="section-label">Excluded From Conference Tracking</div><span id="excludedEditHost"></span></div>
+        <div class="scoretable-wrap"><table id="excludedTable" style="display:none"><thead><tr><th>Customer</th><th>License</th><th>Assignee</th><th>Why excluded</th><th>Customer Code</th></tr></thead><tbody id="excludedBody"></tbody></table></div>
+      </section>
+
+      <section class="card" id="datasources">
+        <div class="section-label">Sources</div>
+        <p class="card-hint">Re-sync these about once a quarter. Codes, contacts, folder links and Jira tickets drift as customers change hands or projects wrap up.</p>
+        <ul class="sources">
+          <li><strong>Customer Code &amp; Contacts</strong> (license codes, support and sales contacts) · <a href="https://evertz.atlassian.net/wiki/spaces/DCWiki/pages/361824522/Customer+Code+and+Contact" target="_blank" rel="noopener">Confluence: Customer Code and Contact</a></li>
+          <li><strong>Customer Folders</strong> (confirms a SharePoint folder is real before we link it) · <a href="https://evertz1.sharepoint.com/sites/DCProductGroup/Shared%20Documents/Forms/AllItems.aspx?id=%2Fsites%2FDCProductGroup%2FShared%20Documents%2FCustomers" target="_blank" rel="noopener">SharePoint: DCProductGroup / Customers</a></li>
+          <li><strong>Jira Support Tickets</strong> (the Jira icon in Links) · <a href="https://evertz.atlassian.net/issues/?jql=project%3DLMSUP" target="_blank" rel="noopener">Jira: LMSUP project</a></li>
+          <li><strong>System Drawings / Pipeline</strong> (the drawing icon in Links) · <a href="https://evertz1-my.sharepoint.com/:x:/r/personal/blaw_evertz_com/_layouts/15/Doc.aspx?sourcedoc=%7B86D036B6-AC63-47F1-9A79-19C10CEFA4CE%7D&file=DC%20Opportunities%20Pipeline.xlsx&action=default" target="_blank" rel="noopener">SharePoint: DC Opportunities Pipeline.xlsx</a></li>
+        </ul>
+      </section>
+
+      <div class="legend" id="legend">
+        <b>License</b>
+        <span class="lic current">Current</span>
+        <span class="lic dcone">DC-ONE</span>
+        <span class="lic lapsed">Lapsed</span>
+        <span class="lic">No Record</span>
+      </div>
+
+      <footer>
+        <span>Click the pencil on a table to edit it. Edits save to the shared portal database for the whole team.</span>
+        <span id="lastSync"></span>
+      </footer>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+  "use strict";
+  var APP_VERSION = '1.0.3';
+  var APP_DATE = 'November 29, 2026';
+  var APP_PUBLISHER = 'Brandon Law';
+
+  // ---------- Light / Dark switch ----------
+  var themeSwitch = document.getElementById('themeSwitch');
+  var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function isDark(){ var t = document.documentElement.getAttribute('data-theme'); return t ? t === 'dark' : !!(darkQuery && darkQuery.matches); }
+  function renderThemeSwitch(){ themeSwitch.setAttribute('aria-checked', isDark() ? 'true' : 'false'); }
+  themeSwitch.addEventListener('click', function(){
+    var next = isDark() ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('lmvt-theme', next); } catch (e) {}
+    fetch('/api/me', {method:'PUT', headers:{'content-type':'application/json'}, body: JSON.stringify({theme: next})}).catch(function(){});
+    renderThemeSwitch();
+  });
+  if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', renderThemeSwitch);
+  renderThemeSwitch();
+  document.getElementById('versionFoot').innerHTML = 'Published by ' + APP_PUBLISHER + '<br>' + APP_DATE + ' &middot; Version ' + APP_VERSION;
+  var EMBEDDED_LEAGUES = {"excluded":{"groupName":"Excluded From Conference Tracking (Footnotes)","kind":"excluded","order":45,"rows":[{"assignee":"Unassigned","customer":"Daytona State College","license":"DC-ONE","why":"Community college (NJCAA), not an NCAA D-I program."},{"assignee":"Unassigned","customer":"Ithaca College","license":"No Record","why":"NCAA Division III, not D-I -- not a conference sales target in this tracker."},{"assignee":"Unassigned","customer":"Moody Center","license":"Current","why":"Associated with University of Texas (Texas Longhorns, SEC) per prior confirmation -- counted under Texas Longhorns, not tracked as a second SEC entry to avoid double-counting."},{"assignee":"Brandon","customer":"Northern Michigan Wildcats","license":"DC-ONE","why":"NCAA Division II overall; D-I only in ice hockey (CCHA), which is not yet covered by this tracker."},{"assignee":"Paul/Rich","customer":"Ryerson University","license":"No Record","why":"Canadian university (U Sports), not NCAA -- not applicable to this tracker."},{"assignee":"Paul","customer":"Simmonds Bank Liberty Stadium","license":"No Record","why":"Likely the Memphis Tigers' football stadium (Simmons Bank Liberty Stadium, AAC) recorded as a separate venue -- flagged for confirmation rather than merged automatically."},{"assignee":"James","customer":"St. Cloud State University","license":"No Record","why":"D-I only in ice hockey (NCHC), which is not yet covered by this tracker; other sports are Division II (NSIC)."}]},"l0":{"groupName":"Pro Leagues","kind":"roster","leagueName":"NFL","order":0,"subdivider":null,"teams":[{"assignee":"Brandon","license":"Lapsed","status":"WIN","team":"Arizona Cardinals"},{"assignee":"Paul","license":"Current","status":"WIN","team":"Atlanta Falcons"},{"assignee":"Rich","license":"No Record","status":"WIN","team":"Baltimore Ravens"},{"assignee":"—","license":"—","status":"TARGET","team":"Buffalo Bills"},{"assignee":"Abigail","license":"Current","status":"WIN","team":"Carolina Panthers"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"Chicago Bears"},{"assignee":"Abigail","license":"Current","status":"WIN","team":"Cincinnati Bengals"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"Cleveland Browns"},{"assignee":"—","license":"—","status":"TARGET","team":"Dallas Cowboys"},{"assignee":"Abby","license":"Current","status":"WIN","team":"Denver Broncos"},{"assignee":"Dave","license":"Current","status":"WIN","team":"Detroit Lions"},{"assignee":"Rich","license":"Current","status":"WIN","team":"Green Bay Packers"},{"assignee":"—","license":"—","status":"TARGET","team":"Houston Texans"},{"assignee":"Gaines","license":"No Record","status":"WIN","team":"Indianapolis Colts"},{"assignee":"Rich","license":"Current","status":"WIN","team":"Jacksonville Jaguars"},{"assignee":"Abby","license":"Current","status":"WIN","team":"Kansas City Chiefs"},{"assignee":"—","license":"—","status":"TARGET","team":"Las Vegas Raiders"},{"assignee":"Rich","license":"No Record","status":"WIN","team":"Los Angeles Chargers"},{"assignee":"Rich","license":"No Record","status":"WIN","team":"Los Angeles Rams"},{"assignee":"Rich","license":"Lapsed","status":"WIN","team":"Miami Dolphins"},{"assignee":"Paul","license":"Current","status":"WIN","team":"Minnesota Vikings"},{"assignee":"—","license":"—","status":"TARGET","team":"New England Patriots"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"New Orleans Saints"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"New York Giants"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"New York Jets"},{"assignee":"Rich","license":"Current","status":"WIN","team":"Philadelphia Eagles"},{"assignee":"Rich","license":"Current","status":"WIN","team":"Pittsburgh Steelers"},{"assignee":"Brandon","license":"Lapsed","status":"WIN","team":"San Francisco 49ers"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"Seattle Seahawks"},{"assignee":"Paul","license":"Current","status":"WIN","team":"Tampa Bay Buccaneers"},{"assignee":"—","license":"—","status":"TARGET","team":"Tennessee Titans"},{"assignee":"Abigail","license":"DC-ONE","status":"WIN","team":"Washington Commanders"}]},"l1":{"groupName":"Pro Leagues","kind":"roster","leagueName":"NBA","order":1,"subdivider":null,"teams":[{"assignee":"Paul","license":"No Record","status":"WIN","team":"Atlanta Hawks"},{"assignee":"Rich","license":"Lapsed","status":"WIN","team":"Boston Celtics"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"Brooklyn Nets"},{"assignee":"Abigail","license":"Current","status":"WIN","team":"Charlotte Hornets"},{"assignee":"—","license":"—","status":"TARGET","team":"Chicago Bulls"},{"assignee":"Rich","license":"Current","status":"WIN","team":"Cleveland Cavaliers"},{"assignee":"—","license":"—","status":"TARGET","team":"Dallas Mavericks"},{"assignee":"Abby","license":"Current","status":"WIN","team":"Denver Nuggets"},{"assignee":"Dave","license":"No Record","status":"WIN","team":"Detroit Pistons"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"Golden State Warriors"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"Houston Rockets"},{"assignee":"—","license":"—","status":"TARGET","team":"Indiana Pacers"},{"assignee":"Abigail","license":"Current","status":"WIN","team":"LA Clippers"},{"assignee":"Abigail","license":"Lapsed","status":"WIN","team":"Los Angeles Lakers"},{"assignee":"Paul","license":"Current","status":"WIN","team":"Memphis Grizzlies"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"Miami Heat"},{"assignee":"—","license":"—","status":"TARGET","team":"Milwaukee Bucks"},{"assignee":"Paul","license":"Lapsed","status":"WIN","team":"Minnesota Timberwolves"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"New Orleans Pelicans"},{"assignee":"Dave","license":"Lapsed","status":"WIN","team":"New York Knicks"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"Oklahoma City Thunder"},{"assignee":"Rich","license":"Current","status":"WIN","team":"Orlando Magic"},{"assignee":"—","license":"—","status":"TARGET","team":"Philadelphia 76ers"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"Phoenix Suns"},{"assignee":"—","license":"—","status":"TARGET","team":"Portland Trail Blazers"},{"assignee":"Abigail","license":"Current","status":"WIN","team":"Sacramento Kings"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"San Antonio Spurs"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"Toronto Raptors"},{"assignee":"Paul","license":"DC-ONE","status":"WIN","team":"Utah Jazz"},{"assignee":"—","license":"—","status":"TARGET","team":"Washington Wizards"}]},"l10":{"groupName":"NCAA","kind":"roster","leagueName":"Big 12","order":10,"subdivider":"FBS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Arizona State Sun Devils"},{"assignee":"Paul","license":"Lapsed","status":"WIN","team":"Arizona Wildcats"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"Baylor Bears"},{"assignee":"—","license":"—","status":"TARGET","team":"BYU Cougars"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"Cincinnati Bearcats"},{"assignee":"—","license":"—","status":"TARGET","team":"Colorado Buffaloes"},{"assignee":"Abigail","license":"DC-ONE","status":"WIN","team":"Houston Cougars"},{"assignee":"Rhyce","license":"DC-ONE","status":"WIN","team":"Iowa State Cyclones"},{"assignee":"Abigail","license":"Lapsed","status":"WIN","team":"Kansas Jayhawks"},{"assignee":"—","license":"—","status":"TARGET","team":"Kansas State Wildcats"},{"assignee":"—","license":"—","status":"TARGET","team":"Oklahoma State Cowboys"},{"assignee":"—","license":"—","status":"TARGET","team":"TCU Horned Frogs"},{"assignee":"—","license":"—","status":"TARGET","team":"Texas Tech Red Raiders"},{"assignee":"—","license":"—","status":"TARGET","team":"UCF Knights"},{"assignee":"—","license":"—","status":"TARGET","team":"Utah Utes"},{"assignee":"Abigail","license":"Current","status":"WIN","team":"West Virginia Mountaineers"}]},"l11":{"groupName":"NCAA","kind":"roster","leagueName":"American Athletic Conference","order":11,"subdivider":"FBS Conferences","teams":[{"assignee":"Rhyce","license":"DC-ONE","status":"WIN","team":"Army Black Knights"},{"assignee":"—","license":"—","status":"TARGET","team":"Charlotte 49ers"},{"assignee":"—","license":"—","status":"TARGET","team":"East Carolina Pirates"},{"assignee":"Rhyce","license":"No Record","status":"WIN","team":"Florida Atlantic Owls"},{"assignee":"Rhyce","license":"DC-ONE","status":"WIN","team":"Memphis Tigers"},{"assignee":"—","license":"—","status":"TARGET","team":"Navy Midshipmen"},{"assignee":"Abby","license":"DC-ONE","status":"WIN","team":"North Texas Mean Green"},{"assignee":"Paul","license":"Lapsed","status":"WIN","team":"Rice Owls"},{"assignee":"Rhyce","license":"DC-ONE","status":"WIN","team":"South Florida Bulls"},{"assignee":"—","license":"—","status":"TARGET","team":"Temple Owls"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"Tulane Green Wave"},{"assignee":"—","license":"—","status":"TARGET","team":"Tulsa Golden Hurricane"},{"assignee":"—","license":"—","status":"TARGET","team":"UAB Blazers"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"UTSA Roadrunners"}]},"l12":{"groupName":"NCAA","kind":"roster","leagueName":"Mountain West","order":12,"subdivider":"FBS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Air Force Falcons"},{"assignee":"—","license":"—","status":"TARGET","team":"Hawai'i Rainbow Warriors"},{"assignee":"—","license":"—","status":"TARGET","team":"Nevada Wolf Pack"},{"assignee":"—","license":"—","status":"TARGET","team":"New Mexico Lobos"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"North Dakota State Bison"},{"assignee":"—","license":"—","status":"TARGET","team":"Northern Illinois Huskies"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"San Jose State Spartans"},{"assignee":"—","license":"—","status":"TARGET","team":"UNLV Rebels"},{"assignee":"Brandon","license":"DC-ONE","status":"WIN","team":"UTEP Miners"},{"assignee":"—","license":"—","status":"TARGET","team":"Wyoming Cowboys"}]},"l13":{"groupName":"NCAA","kind":"roster","leagueName":"Sun Belt","order":13,"subdivider":"FBS Conferences","teams":[{"assignee":"Paul","license":"DC-ONE","status":"WIN","team":"Appalachian State Mountaineers"},{"assignee":"—","license":"—","status":"TARGET","team":"Arkansas State Red Wolves"},{"assignee":"—","license":"—","status":"TARGET","team":"Coastal Carolina Chanticleers"},{"assignee":"—","license":"—","status":"TARGET","team":"Georgia Southern Eagles"},{"assignee":"—","license":"—","status":"TARGET","team":"Georgia State Panthers"},{"assignee":"—","license":"—","status":"TARGET","team":"James Madison Dukes"},{"assignee":"—","license":"—","status":"TARGET","team":"Louisiana Ragin' Cajuns"},{"assignee":"—","license":"—","status":"TARGET","team":"Louisiana Tech Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"Louisiana-Monroe Warhawks"},{"assignee":"—","license":"—","status":"TARGET","team":"Marshall Thundering Herd"},{"assignee":"—","license":"—","status":"TARGET","team":"Old Dominion Monarchs"},{"assignee":"—","license":"—","status":"TARGET","team":"South Alabama Jaguars"},{"assignee":"—","license":"—","status":"TARGET","team":"Southern Miss Golden Eagles"},{"assignee":"—","license":"—","status":"TARGET","team":"Troy Trojans"}]},"l14":{"groupName":"NCAA","kind":"roster","leagueName":"MAC","order":14,"subdivider":"FBS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Akron Zips"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"Ball State Cardinals"},{"assignee":"—","license":"—","status":"TARGET","team":"Bowling Green Falcons"},{"assignee":"—","license":"—","status":"TARGET","team":"Buffalo Bulls"},{"assignee":"—","license":"—","status":"TARGET","team":"Central Michigan Chippewas"},{"assignee":"—","license":"—","status":"TARGET","team":"Eastern Michigan Eagles"},{"assignee":"Abigail","license":"DC-ONE","status":"WIN","team":"Kent State Golden Flashes"},{"assignee":"—","license":"—","status":"TARGET","team":"Miami (OH) RedHawks"},{"assignee":"—","license":"—","status":"TARGET","team":"Ohio Bobcats"},{"assignee":"—","license":"—","status":"TARGET","team":"Sacramento State Hornets"},{"assignee":"—","license":"—","status":"TARGET","team":"Toledo Rockets"},{"assignee":"—","license":"—","status":"TARGET","team":"UMass Minutemen"},{"assignee":"—","license":"—","status":"TARGET","team":"Western Michigan Broncos"}]},"l15":{"groupName":"NCAA","kind":"roster","leagueName":"Conference USA","order":15,"subdivider":"FBS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Delaware Blue Hens"},{"assignee":"—","license":"—","status":"TARGET","team":"FIU Panthers"},{"assignee":"—","license":"—","status":"TARGET","team":"Jacksonville State Gamecocks"},{"assignee":"—","license":"—","status":"TARGET","team":"Kennesaw State Owls"},{"assignee":"Abby","license":"Current","status":"WIN","team":"Liberty Flames"},{"assignee":"Abby","license":"No Record","status":"WIN","team":"Middle Tennessee Blue Raiders"},{"assignee":"—","license":"—","status":"TARGET","team":"Missouri State Bears"},{"assignee":"—","license":"—","status":"TARGET","team":"New Mexico State Aggies"},{"assignee":"—","license":"—","status":"TARGET","team":"Sam Houston Bearkats"},{"assignee":"—","license":"—","status":"TARGET","team":"Western Kentucky Hilltoppers"}]},"l16":{"groupName":"NCAA","kind":"roster","leagueName":"Pac-12","order":16,"subdivider":"FBS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Boise State Broncos"},{"assignee":"Rhyce","license":"DC-ONE","status":"WIN","team":"Colorado State Rams"},{"assignee":"—","license":"—","status":"TARGET","team":"Fresno State Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"Oregon State Beavers"},{"assignee":"Abigail","license":"DC-ONE","status":"WIN","team":"San Diego State Aztecs"},{"assignee":"—","license":"—","status":"TARGET","team":"Texas State Bobcats"},{"assignee":"—","license":"—","status":"TARGET","team":"Utah State Aggies"},{"assignee":"—","license":"—","status":"TARGET","team":"Washington State Cougars"}]},"l17":{"groupName":"NCAA","kind":"roster","leagueName":"FBS Independents","order":17,"subdivider":"FBS Conferences","teams":[{"assignee":"Brandon","license":"Current","status":"WIN","team":"Notre Dame Fighting Irish"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"UConn Huskies"}]},"l18":{"groupName":"NCAA","kind":"roster","leagueName":"CAA Football","order":18,"subdivider":"FCS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Albany Great Danes"},{"assignee":"—","license":"—","status":"TARGET","team":"Bryant Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"Campbell Fighting Camels"},{"assignee":"—","license":"—","status":"TARGET","team":"Elon Phoenix"},{"assignee":"—","license":"—","status":"TARGET","team":"Hampton Pirates"},{"assignee":"—","license":"—","status":"TARGET","team":"Maine Black Bears"},{"assignee":"—","license":"—","status":"TARGET","team":"Monmouth Hawks"},{"assignee":"Abby","license":"Lapsed","status":"WIN","team":"New Hampshire Wildcats"},{"assignee":"—","license":"—","status":"TARGET","team":"North Carolina A&T Aggies"},{"assignee":"—","license":"—","status":"TARGET","team":"Rhode Island Rams"},{"assignee":"—","license":"—","status":"TARGET","team":"Sacred Heart Pioneers"},{"assignee":"—","license":"—","status":"TARGET","team":"Stony Brook Seawolves"},{"assignee":"—","license":"—","status":"TARGET","team":"Towson Tigers"}]},"l19":{"groupName":"NCAA","kind":"roster","leagueName":"Missouri Valley Football Conference","order":19,"subdivider":"FCS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Illinois State Redbirds"},{"assignee":"—","license":"—","status":"TARGET","team":"Indiana State Sycamores"},{"assignee":"—","license":"—","status":"TARGET","team":"Murray State Racers"},{"assignee":"—","license":"—","status":"TARGET","team":"North Dakota Fighting Hawks"},{"assignee":"—","license":"—","status":"TARGET","team":"Northern Iowa Panthers"},{"assignee":"—","license":"—","status":"TARGET","team":"South Dakota Coyotes"},{"assignee":"—","license":"—","status":"TARGET","team":"South Dakota State Jackrabbits"},{"assignee":"—","license":"—","status":"TARGET","team":"Southern Illinois Salukis"},{"assignee":"—","license":"—","status":"TARGET","team":"Youngstown State Penguins"}]},"l2":{"groupName":"Pro Leagues","kind":"roster","leagueName":"MLB","order":2,"subdivider":null,"teams":[{"assignee":"Abby","license":"Current","status":"WIN","team":"Arizona Diamondbacks"},{"assignee":"Abigail","license":"DC-ONE","status":"WIN","team":"Athletics"},{"assignee":"Dave","license":"Lapsed","status":"WIN","team":"Atlanta Braves"},{"assignee":"Abigail","license":"DC-ONE","status":"WIN","team":"Baltimore Orioles"},{"assignee":"—","license":"—","status":"TARGET","team":"Boston Red Sox"},{"assignee":"Abigail","license":"Current","status":"WIN","team":"Chicago Cubs"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"Chicago White Sox"},{"assignee":"Abby","license":"No Record","status":"WIN","team":"Cincinnati Reds"},{"assignee":"Abby","license":"No Record","status":"WIN","team":"Cleveland Guardians"},{"assignee":"Abby","license":"No Record","status":"WIN","team":"Colorado Rockies"},{"assignee":"Paul","license":"Current","status":"WIN","team":"Detroit Tigers"},{"assignee":"—","license":"—","status":"TARGET","team":"Houston Astros"},{"assignee":"—","license":"—","status":"TARGET","team":"Kansas City Royals"},{"assignee":"—","license":"—","status":"TARGET","team":"Los Angeles Angels"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"Los Angeles Dodgers"},{"assignee":"—","license":"—","status":"TARGET","team":"Miami Marlins"},{"assignee":"Paul","license":"Current","status":"WIN","team":"Milwaukee Brewers"},{"assignee":"Paul","license":"Lapsed","status":"WIN","team":"Minnesota Twins"},{"assignee":"Rich","license":"Current","status":"WIN","team":"New York Mets"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"New York Yankees"},{"assignee":"Rich","license":"Current","status":"WIN","team":"Philadelphia Phillies"},{"assignee":"Rich","license":"Lapsed","status":"WIN","team":"Pittsburgh Pirates"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"San Diego Padres"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"San Francisco Giants"},{"assignee":"—","license":"—","status":"TARGET","team":"Seattle Mariners"},{"assignee":"—","license":"—","status":"TARGET","team":"St. Louis Cardinals"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"Tampa Bay Rays"},{"assignee":"—","license":"—","status":"TARGET","team":"Texas Rangers"},{"assignee":"—","license":"—","status":"TARGET","team":"Toronto Blue Jays"},{"assignee":"Rhyce","license":"Lapsed","status":"WIN","team":"Washington Nationals"}]},"l20":{"groupName":"NCAA","kind":"roster","leagueName":"Big Sky","order":20,"subdivider":"FCS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Cal Poly Mustangs"},{"assignee":"—","license":"—","status":"TARGET","team":"Eastern Washington Eagles"},{"assignee":"—","license":"—","status":"TARGET","team":"Idaho State Bengals"},{"assignee":"Rhyce","license":"DC-ONE","status":"WIN","team":"Idaho Vandals"},{"assignee":"—","license":"—","status":"TARGET","team":"Montana Grizzlies"},{"assignee":"—","license":"—","status":"TARGET","team":"Montana State Bobcats"},{"assignee":"—","license":"—","status":"TARGET","team":"Northern Arizona Lumberjacks"},{"assignee":"—","license":"—","status":"TARGET","team":"Northern Colorado Bears"},{"assignee":"—","license":"—","status":"TARGET","team":"Portland State Vikings"},{"assignee":"—","license":"—","status":"TARGET","team":"Southern Utah Thunderbirds"},{"assignee":"—","license":"—","status":"TARGET","team":"UC Davis Aggies"},{"assignee":"—","license":"—","status":"TARGET","team":"Utah Tech Trailblazers"},{"assignee":"—","license":"—","status":"TARGET","team":"Weber State Wildcats"}]},"l21":{"groupName":"NCAA","kind":"roster","leagueName":"Southland Conference","order":21,"subdivider":"FCS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"East Texas A&M Lions"},{"assignee":"—","license":"—","status":"TARGET","team":"Houston Christian Huskies"},{"assignee":"—","license":"—","status":"TARGET","team":"Incarnate Word Cardinals"},{"assignee":"—","license":"—","status":"TARGET","team":"Lamar Cardinals"},{"assignee":"—","license":"—","status":"TARGET","team":"McNeese Cowboys"},{"assignee":"—","license":"—","status":"TARGET","team":"New Orleans Privateers"},{"assignee":"—","license":"—","status":"TARGET","team":"Nicholls Colonels"},{"assignee":"—","license":"—","status":"TARGET","team":"Northwestern State Demons"},{"assignee":"—","license":"—","status":"TARGET","team":"Southeastern Louisiana Lions"},{"assignee":"—","license":"—","status":"TARGET","team":"Stephen F. Austin Lumberjacks"},{"assignee":"—","license":"—","status":"TARGET","team":"Texas A&M-Corpus Christi Islanders"},{"assignee":"—","license":"—","status":"TARGET","team":"UTRGV Vaqueros"}]},"l22":{"groupName":"NCAA","kind":"roster","leagueName":"SWAC","order":22,"subdivider":"FCS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Alabama A&M Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"Alabama State Hornets"},{"assignee":"—","license":"—","status":"TARGET","team":"Alcorn State Braves"},{"assignee":"—","license":"—","status":"TARGET","team":"Arkansas-Pine Bluff Golden Lions"},{"assignee":"—","license":"—","status":"TARGET","team":"Bethune-Cookman Wildcats"},{"assignee":"—","license":"—","status":"TARGET","team":"Florida A&M Rattlers"},{"assignee":"—","license":"—","status":"TARGET","team":"Grambling State Tigers"},{"assignee":"—","license":"—","status":"TARGET","team":"Jackson State Tigers"},{"assignee":"—","license":"—","status":"TARGET","team":"Mississippi Valley State Delta Devils"},{"assignee":"—","license":"—","status":"TARGET","team":"Prairie View A&M Panthers"},{"assignee":"—","license":"—","status":"TARGET","team":"Southern Jaguars"},{"assignee":"—","license":"—","status":"TARGET","team":"Texas Southern Tigers"}]},"l23":{"groupName":"NCAA","kind":"roster","leagueName":"MEAC","order":23,"subdivider":"FCS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Delaware State Hornets"},{"assignee":"—","license":"—","status":"TARGET","team":"Howard Bison"},{"assignee":"—","license":"—","status":"TARGET","team":"Morgan State Bears"},{"assignee":"—","license":"—","status":"TARGET","team":"Norfolk State Spartans"},{"assignee":"—","license":"—","status":"TARGET","team":"North Carolina Central Eagles"},{"assignee":"—","license":"—","status":"TARGET","team":"South Carolina State Bulldogs"}]},"l24":{"groupName":"NCAA","kind":"roster","leagueName":"Ivy League","order":24,"subdivider":"FCS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Brown Bears"},{"assignee":"—","license":"—","status":"TARGET","team":"Columbia Lions"},{"assignee":"—","license":"—","status":"TARGET","team":"Cornell Big Red"},{"assignee":"—","license":"—","status":"TARGET","team":"Dartmouth Big Green"},{"assignee":"—","license":"—","status":"TARGET","team":"Harvard Crimson"},{"assignee":"—","license":"—","status":"TARGET","team":"Penn Quakers"},{"assignee":"—","license":"—","status":"TARGET","team":"Princeton Tigers"},{"assignee":"—","license":"—","status":"TARGET","team":"Yale Bulldogs"}]},"l25":{"groupName":"NCAA","kind":"roster","leagueName":"Patriot League","order":25,"subdivider":"FCS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Bucknell Bison"},{"assignee":"—","license":"—","status":"TARGET","team":"Colgate Raiders"},{"assignee":"—","license":"—","status":"TARGET","team":"Fordham Rams"},{"assignee":"—","license":"—","status":"TARGET","team":"Georgetown Hoyas"},{"assignee":"—","license":"—","status":"TARGET","team":"Holy Cross Crusaders"},{"assignee":"—","license":"—","status":"TARGET","team":"Lafayette Leopards"},{"assignee":"—","license":"—","status":"TARGET","team":"Lehigh Mountain Hawks"},{"assignee":"—","license":"—","status":"TARGET","team":"Richmond Spiders"},{"assignee":"—","license":"—","status":"TARGET","team":"Villanova Wildcats"},{"assignee":"—","license":"—","status":"TARGET","team":"William & Mary Tribe"}]},"l26":{"groupName":"NCAA","kind":"roster","leagueName":"United Athletic Conference","order":26,"subdivider":"FCS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Abilene Christian Wildcats"},{"assignee":"—","license":"—","status":"TARGET","team":"Arkansas-Little Rock Trojans"},{"assignee":"—","license":"—","status":"TARGET","team":"Austin Peay Governors"},{"assignee":"—","license":"—","status":"TARGET","team":"Central Arkansas Bears"},{"assignee":"—","license":"—","status":"TARGET","team":"Eastern Kentucky Colonels"},{"assignee":"—","license":"—","status":"TARGET","team":"North Alabama Lions"},{"assignee":"—","license":"—","status":"TARGET","team":"Tarleton State Texans"},{"assignee":"Brandon","license":"Lapsed","status":"WIN","team":"UT Arlington Mavericks"},{"assignee":"—","license":"—","status":"TARGET","team":"West Florida Argonauts"},{"assignee":"—","license":"—","status":"TARGET","team":"West Georgia Wolves"}]},"l27":{"groupName":"NCAA","kind":"roster","leagueName":"Southern Conference","order":27,"subdivider":"FCS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Chattanooga Mocs"},{"assignee":"Paul","license":"DC-ONE","status":"WIN","team":"East Tennessee State Buccaneers"},{"assignee":"—","license":"—","status":"TARGET","team":"Furman Paladins"},{"assignee":"—","license":"—","status":"TARGET","team":"Mercer Bears"},{"assignee":"—","license":"—","status":"TARGET","team":"Samford Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"Tennessee Tech Golden Eagles"},{"assignee":"—","license":"—","status":"TARGET","team":"The Citadel Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"UNC Greensboro Spartans"},{"assignee":"—","license":"—","status":"TARGET","team":"VMI Keydets"},{"assignee":"—","license":"—","status":"TARGET","team":"Western Carolina Catamounts"},{"assignee":"—","license":"—","status":"TARGET","team":"Wofford Terriers"}]},"l28":{"groupName":"NCAA","kind":"roster","leagueName":"Pioneer League","order":28,"subdivider":"FCS Conferences","teams":[{"assignee":"Abigail","license":"No Record","status":"WIN","team":"Butler Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"Davidson Wildcats"},{"assignee":"—","license":"—","status":"TARGET","team":"Dayton Flyers"},{"assignee":"—","license":"—","status":"TARGET","team":"Drake Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"Marist Red Foxes"},{"assignee":"—","license":"—","status":"TARGET","team":"Morehead State Eagles"},{"assignee":"—","license":"—","status":"TARGET","team":"Presbyterian Blue Hose"},{"assignee":"—","license":"—","status":"TARGET","team":"San Diego Toreros"},{"assignee":"—","license":"—","status":"TARGET","team":"St. Thomas Tommies"},{"assignee":"—","license":"—","status":"TARGET","team":"Stetson Hatters"},{"assignee":"—","license":"—","status":"TARGET","team":"Valparaiso Beacons"}]},"l29":{"groupName":"NCAA","kind":"roster","leagueName":"Northeast Conference","order":29,"subdivider":"FCS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Central Connecticut Blue Devils"},{"assignee":"—","license":"—","status":"TARGET","team":"Chicago State Cougars"},{"assignee":"—","license":"—","status":"TARGET","team":"Duquesne Dukes"},{"assignee":"—","license":"—","status":"TARGET","team":"Fairleigh Dickinson Knights"},{"assignee":"—","license":"—","status":"TARGET","team":"Le Moyne Dolphins"},{"assignee":"—","license":"—","status":"TARGET","team":"LIU Sharks"},{"assignee":"—","license":"—","status":"TARGET","team":"Mercyhurst Lakers"},{"assignee":"—","license":"—","status":"TARGET","team":"New Haven Chargers"},{"assignee":"Rhyce","license":"No Record","status":"WIN","team":"Robert Morris Colonials"},{"assignee":"—","license":"—","status":"TARGET","team":"Stonehill Skyhawks"},{"assignee":"—","license":"—","status":"TARGET","team":"Wagner Seahawks"}]},"l3":{"groupName":"Pro Leagues","kind":"roster","leagueName":"NHL","order":3,"subdivider":null,"teams":[{"assignee":"Abby","license":"Current","status":"WIN","team":"Anaheim Ducks"},{"assignee":"Rich","license":"Lapsed","status":"WIN","team":"Boston Bruins"},{"assignee":"Paul","license":"Current","status":"WIN","team":"Buffalo Sabres"},{"assignee":"—","license":"—","status":"TARGET","team":"Calgary Flames"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"Carolina Hurricanes"},{"assignee":"—","license":"—","status":"TARGET","team":"Chicago Blackhawks"},{"assignee":"Abby","license":"Current","status":"WIN","team":"Colorado Avalanche"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"Columbus Blue Jackets"},{"assignee":"—","license":"—","status":"TARGET","team":"Dallas Stars"},{"assignee":"Dave","license":"No Record","status":"WIN","team":"Detroit Red Wings"},{"assignee":"Rich","license":"No Record","status":"WIN","team":"Edmonton Oilers"},{"assignee":"Abigail","license":"Current","status":"WIN","team":"Florida Panthers"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"Los Angeles Kings"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"Minnesota Wild"},{"assignee":"—","license":"—","status":"TARGET","team":"Montreal Canadiens"},{"assignee":"Abby","license":"Lapsed","status":"WIN","team":"Nashville Predators"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"New Jersey Devils"},{"assignee":"Dave","license":"No Record","status":"WIN","team":"New York Islanders"},{"assignee":"Dave","license":"Lapsed","status":"WIN","team":"New York Rangers"},{"assignee":"—","license":"—","status":"TARGET","team":"Ottawa Senators"},{"assignee":"—","license":"—","status":"TARGET","team":"Philadelphia Flyers"},{"assignee":"Rich","license":"Lapsed","status":"WIN","team":"Pittsburgh Penguins"},{"assignee":"—","license":"—","status":"TARGET","team":"San Jose Sharks"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"Seattle Kraken"},{"assignee":"—","license":"—","status":"TARGET","team":"St. Louis Blues"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"Tampa Bay Lightning"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"Toronto Maple Leafs"},{"assignee":"Paul","license":"Current","status":"WIN","team":"Utah Mammoth"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"Vancouver Canucks"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"Vegas Golden Knights"},{"assignee":"—","license":"—","status":"TARGET","team":"Washington Capitals"},{"assignee":"—","license":"—","status":"TARGET","team":"Winnipeg Jets"}]},"l30":{"groupName":"NCAA","kind":"roster","leagueName":"Ohio Valley Conference","order":30,"subdivider":"FCS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Charleston Southern Buccaneers"},{"assignee":"—","license":"—","status":"TARGET","team":"Eastern Illinois Panthers"},{"assignee":"—","license":"—","status":"TARGET","team":"Gardner-Webb Runnin' Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"Lindenwood Lions"},{"assignee":"—","license":"—","status":"TARGET","team":"Morehead State Eagles"},{"assignee":"—","license":"—","status":"TARGET","team":"SIU Edwardsville Cougars"},{"assignee":"—","license":"—","status":"TARGET","team":"Southeast Missouri State Redhawks"},{"assignee":"—","license":"—","status":"TARGET","team":"Southern Indiana Screaming Eagles"},{"assignee":"—","license":"—","status":"TARGET","team":"Tennessee State Tigers"},{"assignee":"—","license":"—","status":"TARGET","team":"UT Martin Skyhawks"},{"assignee":"—","license":"—","status":"TARGET","team":"Western Illinois Leathernecks"}]},"l31":{"groupName":"NCAA","kind":"roster","leagueName":"FCS Independents","order":31,"subdivider":"FCS Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Merrimack Warriors"}]},"l32":{"groupName":"NCAA","kind":"roster","leagueName":"Big East","order":32,"subdivider":"Basketball-Only Conferences","teams":[{"assignee":"Abigail","license":"No Record","status":"WIN","team":"Butler Bulldogs"},{"assignee":"Abigail","license":"DC-ONE","status":"WIN","team":"Creighton Bluejays"},{"assignee":"—","license":"—","status":"TARGET","team":"DePaul Blue Demons"},{"assignee":"—","license":"—","status":"TARGET","team":"Georgetown Hoyas"},{"assignee":"—","license":"—","status":"TARGET","team":"Marquette Golden Eagles"},{"assignee":"—","license":"—","status":"TARGET","team":"Providence Friars"},{"assignee":"—","license":"—","status":"TARGET","team":"Seton Hall Pirates"},{"assignee":"—","license":"—","status":"TARGET","team":"St. John's Red Storm"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"UConn Huskies"},{"assignee":"—","license":"—","status":"TARGET","team":"Villanova Wildcats"},{"assignee":"Paul","license":"Lapsed","status":"WIN","team":"Xavier Musketeers"}]},"l33":{"groupName":"NCAA","kind":"roster","leagueName":"Atlantic 10","order":33,"subdivider":"Basketball-Only Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Davidson Wildcats"},{"assignee":"—","license":"—","status":"TARGET","team":"Dayton Flyers"},{"assignee":"—","license":"—","status":"TARGET","team":"Duquesne Dukes"},{"assignee":"—","license":"—","status":"TARGET","team":"Fordham Rams"},{"assignee":"—","license":"—","status":"TARGET","team":"George Mason Patriots"},{"assignee":"—","license":"—","status":"TARGET","team":"George Washington Revolutionaries"},{"assignee":"—","license":"—","status":"TARGET","team":"La Salle Explorers"},{"assignee":"—","license":"—","status":"TARGET","team":"Loyola Chicago Ramblers"},{"assignee":"—","license":"—","status":"TARGET","team":"Rhode Island Rams"},{"assignee":"—","license":"—","status":"TARGET","team":"Richmond Spiders"},{"assignee":"—","license":"—","status":"TARGET","team":"Saint Joseph's Hawks"},{"assignee":"—","license":"—","status":"TARGET","team":"Saint Louis Billikens"},{"assignee":"—","license":"—","status":"TARGET","team":"St. Bonaventure Bonnies"},{"assignee":"—","license":"—","status":"TARGET","team":"VCU Rams"}]},"l34":{"groupName":"NCAA","kind":"roster","leagueName":"West Coast Conference","order":34,"subdivider":"Basketball-Only Conferences","teams":[{"assignee":"Abby","license":"DC-ONE","status":"WIN","team":"Denver Pioneers"},{"assignee":"—","license":"—","status":"TARGET","team":"LMU Lions"},{"assignee":"—","license":"—","status":"TARGET","team":"Pacific Tigers"},{"assignee":"—","license":"—","status":"TARGET","team":"Pepperdine Waves"},{"assignee":"—","license":"—","status":"TARGET","team":"Portland Pilots"},{"assignee":"—","license":"—","status":"TARGET","team":"Saint Mary's Gaels"},{"assignee":"—","license":"—","status":"TARGET","team":"San Diego Toreros"},{"assignee":"—","license":"—","status":"TARGET","team":"San Francisco Dons"},{"assignee":"—","license":"—","status":"TARGET","team":"Santa Clara Broncos"},{"assignee":"—","license":"—","status":"TARGET","team":"Seattle Redhawks"}]},"l35":{"groupName":"NCAA","kind":"roster","leagueName":"Horizon League","order":35,"subdivider":"Basketball-Only Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Cleveland State Vikings"},{"assignee":"—","license":"—","status":"TARGET","team":"Detroit Mercy Titans"},{"assignee":"—","license":"—","status":"TARGET","team":"Green Bay Phoenix"},{"assignee":"—","license":"—","status":"TARGET","team":"IU Indianapolis Jaguars"},{"assignee":"—","license":"—","status":"TARGET","team":"Milwaukee Panthers"},{"assignee":"—","license":"—","status":"TARGET","team":"Northern Illinois Huskies"},{"assignee":"—","license":"—","status":"TARGET","team":"Northern Kentucky Norse"},{"assignee":"—","license":"—","status":"TARGET","team":"Oakland Golden Grizzlies"},{"assignee":"—","license":"—","status":"TARGET","team":"Purdue Fort Wayne Mastodons"},{"assignee":"Rhyce","license":"No Record","status":"WIN","team":"Robert Morris Colonials"},{"assignee":"—","license":"—","status":"TARGET","team":"Wright State Raiders"},{"assignee":"—","license":"—","status":"TARGET","team":"Youngstown State Penguins"}]},"l36":{"groupName":"NCAA","kind":"roster","leagueName":"MAAC","order":36,"subdivider":"Basketball-Only Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Canisius Golden Griffins"},{"assignee":"—","license":"—","status":"TARGET","team":"Fairfield Stags"},{"assignee":"—","license":"—","status":"TARGET","team":"Iona Gaels"},{"assignee":"—","license":"—","status":"TARGET","team":"Manhattan Jaspers"},{"assignee":"—","license":"—","status":"TARGET","team":"Marist Red Foxes"},{"assignee":"—","license":"—","status":"TARGET","team":"Merrimack Warriors"},{"assignee":"—","license":"—","status":"TARGET","team":"Mount St. Mary's Mountaineers"},{"assignee":"—","license":"—","status":"TARGET","team":"Niagara Purple Eagles"},{"assignee":"—","license":"—","status":"TARGET","team":"Quinnipiac Bobcats"},{"assignee":"—","license":"—","status":"TARGET","team":"Rider Broncs"},{"assignee":"—","license":"—","status":"TARGET","team":"Sacred Heart Pioneers"},{"assignee":"—","license":"—","status":"TARGET","team":"Saint Peter's Peacocks"},{"assignee":"—","license":"—","status":"TARGET","team":"Siena Saints"}]},"l37":{"groupName":"NCAA","kind":"roster","leagueName":"America East","order":37,"subdivider":"Basketball-Only Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Albany Great Danes"},{"assignee":"—","license":"—","status":"TARGET","team":"Binghamton Bearcats"},{"assignee":"—","license":"—","status":"TARGET","team":"Bryant Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"Maine Black Bears"},{"assignee":"Abby","license":"No Record","status":"WIN","team":"New Hampshire Wildcats"},{"assignee":"—","license":"—","status":"TARGET","team":"NJIT Highlanders"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"UMass Lowell River Hawks"},{"assignee":"—","license":"—","status":"TARGET","team":"UMBC Retrievers"},{"assignee":"—","license":"—","status":"TARGET","team":"Vermont Catamounts"}]},"l38":{"groupName":"NCAA","kind":"roster","leagueName":"Big West","order":38,"subdivider":"Basketball-Only Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Cal Poly Mustangs"},{"assignee":"—","license":"—","status":"TARGET","team":"Cal State Bakersfield Roadrunners"},{"assignee":"—","license":"—","status":"TARGET","team":"Cal State Fullerton Titans"},{"assignee":"—","license":"—","status":"TARGET","team":"Cal State Northridge Matadors"},{"assignee":"Unassigned","license":"No Record","status":"WIN","team":"California Baptist Lancers"},{"assignee":"—","license":"—","status":"TARGET","team":"Long Beach State Beach"},{"assignee":"—","license":"—","status":"TARGET","team":"Sacramento State Hornets"},{"assignee":"—","license":"—","status":"TARGET","team":"UC Irvine Anteaters"},{"assignee":"—","license":"—","status":"TARGET","team":"UC Riverside Highlanders"},{"assignee":"—","license":"—","status":"TARGET","team":"UC San Diego Tritons"},{"assignee":"—","license":"—","status":"TARGET","team":"UC Santa Barbara Gauchos"},{"assignee":"—","license":"—","status":"TARGET","team":"Utah Valley Wolverines"}]},"l39":{"groupName":"NCAA","kind":"roster","leagueName":"Summit League","order":39,"subdivider":"Basketball-Only Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"North Dakota Fighting Hawks"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"North Dakota State Bison"},{"assignee":"—","license":"—","status":"TARGET","team":"Omaha Mavericks"},{"assignee":"—","license":"—","status":"TARGET","team":"Oral Roberts Golden Eagles"},{"assignee":"—","license":"—","status":"TARGET","team":"South Dakota Coyotes"},{"assignee":"—","license":"—","status":"TARGET","team":"South Dakota State Jackrabbits"},{"assignee":"—","license":"—","status":"TARGET","team":"St. Thomas Tommies"},{"assignee":"—","license":"—","status":"TARGET","team":"UMKC Roos"}]},"l4":{"groupName":"Pro Leagues","kind":"roster","leagueName":"MLS","order":4,"subdivider":null,"teams":[{"assignee":"Paul","license":"Current","status":"WIN","team":"Atlanta United FC"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"Austin FC"},{"assignee":"—","license":"—","status":"TARGET","team":"CF Montréal"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"Charlotte FC"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"Chicago Fire FC"},{"assignee":"—","license":"—","status":"TARGET","team":"Colorado Rapids"},{"assignee":"—","license":"—","status":"TARGET","team":"Columbus Crew"},{"assignee":"—","license":"—","status":"TARGET","team":"D.C. United"},{"assignee":"Abby","license":"DC-ONE","status":"WIN","team":"FC Cincinnati"},{"assignee":"—","license":"—","status":"TARGET","team":"FC Dallas"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"Houston Dynamo FC"},{"assignee":"Abby","license":"Current","status":"WIN","team":"Inter Miami CF"},{"assignee":"Abigail","license":"Current","status":"WIN","team":"LA Galaxy"},{"assignee":"—","license":"—","status":"TARGET","team":"Los Angeles FC"},{"assignee":"Paul","license":"DC-ONE","status":"WIN","team":"Minnesota United FC"},{"assignee":"Abby","license":"DC-ONE","status":"WIN","team":"Nashville SC"},{"assignee":"—","license":"—","status":"TARGET","team":"New England Revolution"},{"assignee":"Pending Install","license":"Current","status":"WIN","team":"New York City FC"},{"assignee":"Paul","license":"Current","status":"WIN","team":"New York Red Bulls"},{"assignee":"—","license":"—","status":"TARGET","team":"Orlando City SC"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"Philadelphia Union"},{"assignee":"—","license":"—","status":"TARGET","team":"Portland Timbers"},{"assignee":"—","license":"—","status":"TARGET","team":"Real Salt Lake"},{"assignee":"Abby","license":"Current","status":"WIN","team":"San Diego FC"},{"assignee":"—","license":"—","status":"TARGET","team":"San Jose Earthquakes"},{"assignee":"Rhyce","license":"No Record","status":"WIN","team":"Seattle Sounders FC"},{"assignee":"Abby","license":"DC-ONE","status":"WIN","team":"Sporting Kansas City"},{"assignee":"—","license":"—","status":"TARGET","team":"St. Louis City SC"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"Toronto FC"},{"assignee":"Paul","license":"Current","status":"WIN","team":"Vancouver Whitecaps FC"}]},"l40":{"groupName":"NCAA","kind":"roster","leagueName":"ASUN","order":40,"subdivider":"Basketball-Only Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Bellarmine Knights"},{"assignee":"—","license":"—","status":"TARGET","team":"Florida Gulf Coast Eagles"},{"assignee":"—","license":"—","status":"TARGET","team":"Jacksonville Dolphins"},{"assignee":"—","license":"—","status":"TARGET","team":"Lipscomb Bisons"},{"assignee":"—","license":"—","status":"TARGET","team":"North Florida Ospreys"},{"assignee":"—","license":"—","status":"TARGET","team":"Queens Royals"},{"assignee":"—","license":"—","status":"TARGET","team":"Stetson Hatters"},{"assignee":"—","license":"—","status":"TARGET","team":"West Florida Argonauts"}]},"l41":{"groupName":"NCAA","kind":"roster","leagueName":"Big South","order":41,"subdivider":"Basketball-Only Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Charleston Southern Buccaneers"},{"assignee":"—","license":"—","status":"TARGET","team":"Gardner-Webb Runnin' Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"High Point Panthers"},{"assignee":"—","license":"—","status":"TARGET","team":"Longwood Lancers"},{"assignee":"—","license":"—","status":"TARGET","team":"Presbyterian Blue Hose"},{"assignee":"—","license":"—","status":"TARGET","team":"Radford Highlanders"},{"assignee":"—","license":"—","status":"TARGET","team":"UNC Asheville Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"USC Upstate Spartans"},{"assignee":"—","license":"—","status":"TARGET","team":"Winthrop Eagles"}]},"l42":{"groupName":"NCAA","kind":"roster","leagueName":"Missouri Valley Conference","order":42,"subdivider":"Basketball-Only Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Belmont Bruins"},{"assignee":"—","license":"—","status":"TARGET","team":"Bradley Braves"},{"assignee":"—","license":"—","status":"TARGET","team":"Drake Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"Evansville Purple Aces"},{"assignee":"—","license":"—","status":"TARGET","team":"Illinois State Redbirds"},{"assignee":"—","license":"—","status":"TARGET","team":"Indiana State Sycamores"},{"assignee":"—","license":"—","status":"TARGET","team":"Murray State Racers"},{"assignee":"—","license":"—","status":"TARGET","team":"Northern Iowa Panthers"},{"assignee":"—","license":"—","status":"TARGET","team":"Southern Illinois Salukis"},{"assignee":"—","license":"—","status":"TARGET","team":"UIC Flames"},{"assignee":"—","license":"—","status":"TARGET","team":"Valparaiso Beacons"}]},"l43":{"groupName":"NCAA","kind":"roster","leagueName":"Coastal Athletic Association (non-football members)","order":43,"subdivider":"Basketball-Only Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"College of Charleston Cougars"},{"assignee":"—","license":"—","status":"TARGET","team":"Drexel Dragons"},{"assignee":"—","license":"—","status":"TARGET","team":"Hofstra Pride"},{"assignee":"—","license":"—","status":"TARGET","team":"Northeastern Huskies"},{"assignee":"—","license":"—","status":"TARGET","team":"UNC Wilmington Seahawks"},{"assignee":"—","license":"—","status":"TARGET","team":"William & Mary Tribe"}]},"l44":{"groupName":"NCAA","kind":"roster","leagueName":"FBS Conferences (non-football members)","order":44,"subdivider":"Basketball-Only Conferences","teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Gonzaga Bulldogs"},{"assignee":"—","license":"—","status":"TARGET","team":"Grand Canyon Antelopes"},{"assignee":"—","license":"—","status":"TARGET","team":"Wichita State Shockers"}]},"l5":{"groupName":"Pro Leagues","kind":"roster","leagueName":"CFL","order":5,"subdivider":null,"teams":[{"assignee":"Paul","license":"Current","status":"WIN","team":"BC Lions"},{"assignee":"—","license":"—","status":"TARGET","team":"Calgary Stampeders"},{"assignee":"Rich","license":"No Record","status":"WIN","team":"Edmonton Elks"},{"assignee":"Rich","license":"Current","status":"WIN","team":"Hamilton Tiger-Cats"},{"assignee":"—","license":"—","status":"TARGET","team":"Montreal Alouettes"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"Ottawa Redblacks"},{"assignee":"—","license":"—","status":"TARGET","team":"Saskatchewan Roughriders"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"Toronto Argonauts"},{"assignee":"—","license":"—","status":"TARGET","team":"Winnipeg Blue Bombers"}]},"l6":{"groupName":"Pro Leagues","kind":"roster","leagueName":"WNBA","order":6,"subdivider":null,"teams":[{"assignee":"—","license":"—","status":"TARGET","team":"Atlanta Dream"},{"assignee":"—","license":"—","status":"TARGET","team":"Chicago Sky"},{"assignee":"—","license":"—","status":"TARGET","team":"Connecticut Sun"},{"assignee":"—","license":"—","status":"TARGET","team":"Dallas Wings"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"Golden State Valkyries"},{"assignee":"—","license":"—","status":"TARGET","team":"Indiana Fever"},{"assignee":"—","license":"—","status":"TARGET","team":"Las Vegas Aces"},{"assignee":"Abigail","license":"Lapsed","status":"WIN","team":"Los Angeles Sparks"},{"assignee":"Paul","license":"Lapsed","status":"WIN","team":"Minnesota Lynx"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"New York Liberty"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"Phoenix Mercury"},{"assignee":"—","license":"—","status":"TARGET","team":"Portland Fire"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"Seattle Storm"},{"assignee":"Unassigned","license":"No Record","status":"WIN","team":"Toronto Tempo"},{"assignee":"—","license":"—","status":"TARGET","team":"Washington Mystics"}]},"l7":{"groupName":"NCAA","kind":"roster","leagueName":"SEC","order":7,"subdivider":"FBS Conferences","teams":[{"assignee":"Rhyce","license":"No Record","status":"WIN","team":"Alabama Crimson Tide"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"Arkansas Razorbacks"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"Auburn Tigers"},{"assignee":"Brandon","license":"DC-ONE","status":"WIN","team":"Florida Gators"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"Georgia Bulldogs"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"Kentucky Wildcats"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"LSU Tigers"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"Mississippi State Bulldogs"},{"assignee":"Abby","license":"Current","status":"WIN","team":"Missouri Tigers"},{"assignee":"—","license":"—","status":"TARGET","team":"Oklahoma Sooners"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"Ole Miss Rebels"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"South Carolina Gamecocks"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"Tennessee Volunteers"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"Texas A&M Aggies"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"Texas Longhorns"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"Vanderbilt Commodores"}]},"l8":{"groupName":"NCAA","kind":"roster","leagueName":"Big Ten","order":8,"subdivider":"FBS Conferences","teams":[{"assignee":"Rhyce","license":"Current","status":"WIN","team":"Illinois Fighting Illini"},{"assignee":"—","license":"—","status":"TARGET","team":"Indiana Hoosiers"},{"assignee":"Brandon","license":"Current","status":"WIN","team":"Iowa Hawkeyes"},{"assignee":"—","license":"—","status":"TARGET","team":"Maryland Terrapins"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"Michigan State Spartans"},{"assignee":"Rhyce","license":"No Record","status":"WIN","team":"Michigan Wolverines"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"Minnesota Golden Gophers"},{"assignee":"—","license":"—","status":"TARGET","team":"Nebraska Cornhuskers"},{"assignee":"Brandon","license":"DC-ONE","status":"WIN","team":"Northwestern Wildcats"},{"assignee":"Abby","license":"DC-ONE","status":"WIN","team":"Ohio State Buckeyes"},{"assignee":"—","license":"—","status":"TARGET","team":"Oregon Ducks"},{"assignee":"—","license":"—","status":"TARGET","team":"Penn State Nittany Lions"},{"assignee":"Abigail","license":"Current","status":"WIN","team":"Purdue Boilermakers"},{"assignee":"Abigail","license":"Lapsed","status":"WIN","team":"Rutgers Scarlet Knights"},{"assignee":"Abigail","license":"DC-ONE","status":"WIN","team":"UCLA Bruins"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"USC Trojans"},{"assignee":"Rhyce","license":"Current","status":"WIN","team":"Washington Huskies"},{"assignee":"Rhyce","license":"DC-ONE","status":"WIN","team":"Wisconsin Badgers"}]},"l9":{"groupName":"NCAA","kind":"roster","leagueName":"ACC","order":9,"subdivider":"FBS Conferences","teams":[{"assignee":"Rhyce","license":"Current","status":"WIN","team":"Boston College Eagles"},{"assignee":"Rhyce","license":"DC-ONE","status":"WIN","team":"California Golden Bears"},{"assignee":"Abigail","license":"No Record","status":"WIN","team":"Clemson Tigers"},{"assignee":"Abigail","license":"Lapsed","status":"WIN","team":"Duke Blue Devils"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"Florida State Seminoles"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"Georgia Tech Yellow Jackets"},{"assignee":"Rhyce","license":"DC-ONE","status":"WIN","team":"Louisville Cardinals"},{"assignee":"—","license":"—","status":"TARGET","team":"Miami Hurricanes"},{"assignee":"—","license":"—","status":"TARGET","team":"NC State Wolfpack"},{"assignee":"Abby","license":"Current","status":"WIN","team":"North Carolina Tar Heels"},{"assignee":"Rich","license":"Lapsed","status":"WIN","team":"Pittsburgh Panthers"},{"assignee":"Paul","license":"No Record","status":"WIN","team":"SMU Mustangs"},{"assignee":"Abby","license":"Current","status":"WIN","team":"Stanford Cardinal"},{"assignee":"Dave","license":"Current","status":"WIN","team":"Syracuse Orange"},{"assignee":"Rhyce","license":"No Record","status":"WIN","team":"Virginia Cavaliers"},{"assignee":"Brandon","license":"No Record","status":"WIN","team":"Virginia Tech Hokies"},{"assignee":"Abby","license":"No Record","status":"WIN","team":"Wake Forest Demon Deacons"}]},"other":{"groupName":"Other / Standalone Venues","kind":"other","order":44,"rows":[{"assignee":"Unassigned","customer":"Charlotte Knights","license":"No Record","type":"Baseball"},{"assignee":"Brandon","customer":"Choctaw Stadium","license":"DC-ONE","type":"x"},{"assignee":"Dave","customer":"Churchhill Downs","license":"DC-ONE","type":"Horse Raceing"},{"assignee":"Brandon","customer":"Clear Creek ISD","license":"DC-ONE","type":"HS"},{"assignee":"Brandon","customer":"Dickies Arena","license":"Current","type":"N/A"},{"assignee":"Unassigned","customer":"Evansville Thunderbolts","license":"No Record","type":"Hockey"},{"assignee":"Unassigned","customer":"Ford Center - Indiana","license":"DC-ONE","type":"N/A"},{"assignee":"Unassigned","customer":"Fort Wayne Tincaps","license":"No Record","type":"x"},{"assignee":"Dave","customer":"Gwinnett Stripers","license":"DC-ONE","type":"MiLB"},{"assignee":"Brandon","customer":"Henderson Silver Knights","license":"No Record","type":"NiHL"},{"assignee":"Unassigned","customer":"Long Island Nets","license":"No Record","type":"Basketball"},{"assignee":"Unassigned","customer":"Michigan Panthers","license":"No Record","type":"Football"},{"assignee":"Unassigned","customer":"Mobile Civic Center","license":"No Record","type":"x"},{"assignee":"Rhyce","customer":"Northwest ISD (DFW)","license":"No Record","type":"HS"},{"assignee":"Rhyce","customer":"Oakland Colesium","license":"Current","type":"x"},{"assignee":"Unassigned","customer":"Oakland Roots SC","license":"Current","type":"Soccer"},{"assignee":"Abby","customer":"Rome Braves","license":"DC-ONE","type":"MiLB"},{"assignee":"Unassigned","customer":"Sacramento River Cats","license":"DC-ONE","type":"Baseball"},{"assignee":"Brandon","customer":"Salt Lake Bees","license":"DC-ONE","type":"Baseball"},{"assignee":"Brandon","customer":"South Bend Cubs","license":"DC-ONE","type":"x"},{"assignee":"Unassigned","customer":"South Elgin High School","license":"DC-ONE","type":"HS"},{"assignee":"Brandon","customer":"Sprint Center - Kansas City","license":"No Record","type":"N/A"},{"assignee":"Abby","customer":"Tampa Bay Rowdies","license":"DC-ONE","type":"Soccer"},{"assignee":"Brandon","customer":"Worcester Red Sox","license":"Current","type":"MiLB"}]}};
+  var LS_KEY = 'dcTrackerOfflineData_v1';
+  var DATA_VERSION = '2026-11-29b';
+  // Corrections that override saved edits once, when this data version first loads.
+  var DATA_FIXES = [
+    {id:'l1', name:'Detroit Pistons', field:'license', value:'No Record'} // no DC-ONE; no license row in Software Systems Tracker (Nov 29 2026)
+  ]; // bump whenever the embedded rosters change
+  var leagues = new Map(); // id -> data
+  var canWrite = true;
+  var db = null;
+
+  // NCAA Basketball-Only Conferences are folded into the FCS group (mostly FCS schools) —
+  // see the "*includes Basketball-Only D1 programs" note wherever FCS is labeled.
+  var GROUP_KEYS = {
+    'Pro Leagues|null': 'pro',
+    'NCAA|FBS Conferences': 'fbs',
+    'NCAA|FCS Conferences': 'fcs',
+    'NCAA|Basketball-Only Conferences': 'fcs'
+  };
+  var GROUP_LABELS = { pro:'Pro Leagues total', fbs:'FBS total', fcs:'FCS* total' };
+  var GROUP_ORDER = ['pro','fbs','fcs'];
+
+  function groupKeyFor(d){ return GROUP_KEYS[d.groupName + '|' + d.subdivider]; }
+
+  function computeStats(d){
+    var wins = 0, licensed = 0, total = d.teams.length;
+    for (var i=0;i<d.teams.length;i++){
+      var isWin = d.teams[i].status === 'WIN';
+      if (isWin) wins++;
+      var lic = d.teams[i].license;
+      // % Licensed is a share of ACTUAL CUSTOMERS (WIN), not of every team/target in the conference.
+      if (isWin && (lic === 'Current' || lic === 'DC-ONE')) licensed++;
+    }
+    var pct = total ? (wins/total*100) : 0;
+    var licPct = wins ? (licensed/wins*100) : 0;
+    return {wins:wins, total:total, pct:pct, licensed:licensed, licPct:licPct};
+  }
+
+  function pctColor(pct){
+    if (pct >= 50) return 'var(--good)';
+    if (pct >= 25) return 'var(--accent)';
+    return 'var(--warn)';
+  }
+
+  // Status pill: WIN is always green, TARGET is always gray. Never red.
+  function statusLabel(st){ return st === 'WIN' ? 'Customer' : 'Target'; }
+  function pillClass(t){
+    return t.status === 'WIN' ? 'win' : 'target';
+  }
+
+  // License color: Current = green, Lapsed = red, No Record / "—" = gray, DC-ONE = blue.
+  function licenseColor(license){
+    if (license === 'Current') return {bg:'var(--good-soft)', fg:'var(--good)'};
+    if (license === 'Lapsed') return {bg:'var(--warn-soft)', fg:'var(--warn-ink)'};
+    if (license === 'DC-ONE') return {bg:'var(--accent-soft)', fg:'var(--accent-ink)'};
+    return {bg:'var(--line-soft)', fg:'var(--ink-soft)'};
+  }
+  function licClass(license){
+    return license === 'Current' ? 'lic current' : license === 'DC-ONE' ? 'lic dcone' : license === 'Lapsed' ? 'lic lapsed' : 'lic';
+  }
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  // ---------- customer filter (Current Customers / Targets / Both) ----------
+  // Governs which rows are rendered in every table AND which rows search can match.
+  // 'other' rows have no explicit status field — they represent won, standalone deals,
+  // so they're treated as status 'WIN' for filtering purposes. 'excluded' rows are neither
+  // a current customer nor a target, so that table is intentionally left unaffected by this filter.
+  var customerFilter = 'both';
+  // ---------- top-level view: normal customer/target tables, the standalone League and
+  // Conference Scorecard tab, or the standalone By Assignee tab — each shows only its own
+  // content so the scorecard doesn't get in the way while looking at customers/targets, and
+  // vice versa. ----------
+  var activeView = 'customers'; // 'customers' | 'scorecard' | 'assignee' | 'sources'
+  var VIEW_TITLES = {customers:'Customers & Targets', scorecard:'League & Conference Scorecard', assignee:'By Assignee', sources:'Keeping This Current'};
+  function applyView(){
+    var customersView = activeView === 'customers';
+    function show(id, on){ document.getElementById(id).style.display = on ? '' : 'none'; }
+    show('overview', customersView);
+    show('overviewNote', customersView);
+    show('people', activeView === 'assignee');
+    show('scorecard', activeView === 'scorecard');
+    show('datasources', activeView === 'sources');
+    ['grp-pro','grp-fbs','grp-fcs','other','excluded','legend'].forEach(function(id){ show(id, customersView); });
+    document.getElementById('filterToggle').style.display = (customersView || activeView === 'assignee') ? '' : 'none';
+    document.getElementById('pageTitle').textContent = VIEW_TITLES[activeView];
+    document.querySelectorAll('#rail .rail-item').forEach(function(b){
+      if (b.getAttribute('data-view') === activeView) b.setAttribute('aria-current','true'); else b.removeAttribute('aria-current');
+    });
+  }
+  applyView();
+  function matchesFilter(status){
+    if (customerFilter === 'both') return true;
+    if (customerFilter === 'current') return status === 'WIN';
+    if (customerFilter === 'target') return status === 'TARGET';
+    return true;
+  }
+
+  // ---------- table-level edit lock (one pencil per league/table) ----------
+  // Status/License/Assignee render as plain, non-interactive text/badges by default across an
+  // entire table; every row in that table only becomes editable (button / dropdown / text box)
+  // once that table's single pencil icon is clicked. State is in-memory only, not persisted.
+  var tableEditUnlocked = {}; // scope ('l0', 'other', 'excluded', ...) -> bool
+  var PENCIL_ICON_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" xmlns="http://www.w3.org/2000/svg"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5l4 4L7 21l-4.5 1 1-4.5L16.5 3.5Z"/></svg>';
+  var CHECK_ICON_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" xmlns="http://www.w3.org/2000/svg"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 12.5l5 5L20 6.5"/></svg>';
+  // A single pencil for the whole table, meant to sit inline in a header (league accordion
+  // header or a card-head). stopPropagation so it doesn't also trigger an accordion toggle.
+  function tableEditToggleHtml(scope){
+    var unlocked = !!tableEditUnlocked[scope];
+    var icon = unlocked ? CHECK_ICON_SVG : PENCIL_ICON_SVG;
+    var title = unlocked ? 'Done editing' : 'Edit this table';
+    return '<button type="button" class="icon-btn'+(unlocked?' is-on':'')+'" data-edittable="'+esc(scope)+'" title="'+title+'" aria-label="'+title+'">'+icon+'</button>';
+  }
+  function plainLicenseHtml(license){
+    return '<td class="license-td"><span class="'+licClass(license)+'">'+esc(license)+'</span></td>';
+  }
+  function plainAssigneeHtml(assignee){
+    return '<td class="assignee-td">'+((assignee && assignee !== '—') ? esc(assignee) : '<span class="td-muted">—</span>')+'</td>';
+  }
+
+  // Contact: who to call at the venue. Free text, e.g. "Jane Doe · 555-0100".
+  function contactCellHtml(r, idx, unlocked, mode){
+    var v = r.contact || '';
+    if (unlocked){
+      var attr = mode === 'role' ? 'data-role="contact"' : 'data-field="contact"';
+      return '<td class="assignee-td"><input class="assignee-input" '+attr+' data-idx="'+idx+'" type="text" value="'+esc(v)+'" placeholder="Name · phone"></td>';
+    }
+    return '<td>'+(v ? esc(v) : '<span class="td-muted">—</span>')+'</td>';
+  }
+
+  function fmtPct(p){ return p.toFixed(1) + '%'; }
+
+  // ---------- customer folder links (verified against the real SharePoint listing only) ----------
+  // FOLDER_LINKS is keyed "<leagueDocId>::<exact team/customer name>" -> the REAL SharePoint
+  // folder name (verified 1:1 against a live listing of every folder under Customers/). We only
+  // ever link a folder we've confirmed exists — no more guessing at a folder name and hoping the
+  // link resolves, which just sends people to a SharePoint error page that looks like a real link.
+  var FOLDER_LINKS = {
+    // Shared-venue folders: the same real SharePoint folder attached to every team that
+    // plays there, per explicit instruction — verified against the live folder listing.
+    'l0::Los Angeles Rams': 'LASED_LA RAMS_CHARGERS',
+    'l0::Los Angeles Chargers': 'LASED_LA RAMS_CHARGERS',
+    'l0::New Orleans Saints': 'SUPERDOME_MERCEDES_NEW_ORLEANS',
+    'l1::Toronto Raptors': 'SCOTIABANK ARENA - MLSE',
+    'l3::Toronto Maple Leafs': 'SCOTIABANK ARENA - MLSE',
+    'l1::Boston Celtics': 'TD GARDENS - C2035H',
+    'l3::Boston Bruins': 'TD GARDENS - C2035H',
+    'l1::Denver Nuggets': 'BALL_ARENA',
+    'l3::Colorado Avalanche': 'BALL_ARENA',
+    'l1::New York Knicks': 'MSG_GARDENVISION-A93E9H-AADD0H-AF726H-B274FH',
+    'l3::New York Rangers': 'MSG_GARDENVISION-A93E9H-AADD0H-AF726H-B274FH',
+    'l7::Kentucky Wildcats': 'UNIVERSITY_KENTUCKY_RUPP_ARENA',
+    'other::Churchhill Downs': 'CHURCHILL_DOWNS-AF474H_DC-ONE',
+    'other::Oakland Colesium': 'OAKLAND COLISIUM',
+    'other::Dickies Arena': 'DICKIES_ARENA',
+    'other::Henderson Silver Knights': 'HENDERSON_SILVER_KNIGHTS',
+    'l0::Arizona Cardinals': '23.02.2',
+    'l0::Atlanta Falcons': 'ATLANTA_FALCONS',
+    'l0::Baltimore Ravens': 'BALTIMORE_RAVENS_NEW',
+    'l0::Carolina Panthers': 'CAROLINA PANTHERS - B673AH',
+    'l0::Chicago Bears': 'CHICAGO_BEARS',
+    'l0::Cincinnati Bengals': 'CINCINNATI_BENGALS - D04F1H',
+    'l0::Cleveland Browns': 'CLEVELAND_BROWNS',
+    'l0::Dallas Cowboys': 'DALLAS_COWBOYS',
+    'l0::Denver Broncos': 'DENVER_BRONCOS_B5FF9H',
+    'l0::Detroit Lions': 'DETROIT_LIONS-C2AFAH',
+    'l0::Green Bay Packers': 'GREEN_BAY_PACKERS',
+    'l0::Jacksonville Jaguars': 'JACKSONVILLE_JAGUARS',
+    'l0::Kansas City Chiefs': 'KANSAS_CITY_CHIEFS',
+    'l0::Miami Dolphins': 'MIAMI_DOLPHINS',
+    'l0::Minnesota Vikings': 'Minnesota Vikings',
+    'l0::Philadelphia Eagles': 'PHILADELPHIA_EAGLES - BA906H',
+    'l0::Pittsburgh Steelers': 'PITTSBURGH_STEELERS_CC83FH',
+    'l0::San Francisco 49ers': 'SAN_FRANCISCO_49ERs',
+    'l0::Seattle Seahawks': 'SEATTLE_SEAHAWKS',
+    'l0::Tampa Bay Buccaneers': 'TAMPA_BAY_BUCCANEERS-A898FH',
+    'l1::Atlanta Hawks': 'ATLANTA_HAWKS',
+    'l1::Charlotte Hornets': 'CHARLOTTE HORNETS - CCADEH',
+    'l1::Cleveland Cavaliers': 'CLEVELAND CAVALIERS - C5726H',
+    'l1::Golden State Warriors': 'GOLDEN_STATE_WARRIORS_CHASE_CENTER',
+    'l1::Houston Rockets': '26.05.8',
+    'l1::Memphis Grizzlies': 'MEMPHIS_GRIZZLIES',
+    'l1::Miami Heat': '26.05.8',
+    'l1::Minnesota Timberwolves': 'MINNESOTA_TIMBERWOLVES - B352DH',
+    'l1::Oklahoma City Thunder': '26.05.8',
+    'l1::Orlando Magic': 'ORLANDO_MAGIC - CE0CFH',
+    'l1::Phoenix Suns': 'PHOENIX SUNS - B66D7H',
+    // Phoenix Mercury (WNBA) shares the Suns' arena full-time (Mortgage Matchup Center,
+    // formerly Footprint Center) -- same building, same folder.
+    'l6::Phoenix Mercury': 'PHOENIX SUNS - B66D7H',
+    'l1::Sacramento Kings': 'SACRAMENTO_KINGS',
+    'l1::San Antonio Spurs': 'SAN_ANTONIO_SPURS',
+    'l1::Utah Jazz': 'UTAH JAZZ_DC-ONE',
+    'l2::Arizona Diamondbacks': 'ARIZONA_DIAMONDBACKS',
+    'l2::Atlanta Braves': 'ATLANTA_BRAVES-A970DH',
+    'l2::Baltimore Orioles': 'BALTIMORE ORIOLES',
+    'l2::Chicago Cubs': 'CHICAGO_CUBS',
+    'l2::Chicago White Sox': 'CHICAGO_WHITE_SOX',
+    'l2::Cincinnati Reds': 'CINCINNATI_REDS_B2C31H',
+    'l2::Colorado Rockies': 'COLORADO_ROCKIES',
+    'l2::Detroit Tigers': 'DETROIT_TIGERS-CB7D7H',
+    'l2::Milwaukee Brewers': 'MILWAUKEE_BREWERS - C57FCH',
+    'l2::Minnesota Twins': 'MINNESOTA_TWINS - BBDF8H',
+    'l2::New York Yankees': 'NEW_YORK_YANKEES',
+    'l2::Philadelphia Phillies': 'PHILADELPHIA_PHILLIES',
+    'l2::Pittsburgh Pirates': 'PITTSBURGH_PIRATES',
+    'l2::San Diego Padres': 'SAN_DIEGO_PADRES',
+    'l2::San Francisco Giants': 'SAN_FRANCISCO_GIANTS',
+    'l2::Tampa Bay Rays': 'TAMPA_BAY_RAYS',
+    'l2::Washington Nationals': 'WASHINGTON NATIONALS',
+    'l3::Anaheim Ducks': 'ANAHEIM_DUCKS',
+    'l3::Carolina Hurricanes': 'CAROLINA HURRICANES',
+    'l3::Columbus Blue Jackets': 'COLUMBUS_BLUE_JACKETS-AAF87H',
+    'l3::Detroit Red Wings': 'DETROIT_RED_WINGS_&_PISTONS-A988EH',
+    'l1::Detroit Pistons': 'DETROIT_RED_WINGS_&_PISTONS-A988EH', // shared Little Caesars Arena system
+    'l3::Edmonton Oilers': 'EDMONTON_OILERS',
+    'l3::Florida Panthers': 'FLORIDA PANTHERS',
+    'l3::Nashville Predators': 'NASHVILLE PREDATORS',
+    'l3::New Jersey Devils': 'NEW_JERSEY_DEVILS',
+    'l3::Pittsburgh Penguins': 'PITTSBURGH PENGUINS (EPRN# PC465AH )',
+    'l3::Vancouver Canucks': 'VANCOUVER_CANUCKS',
+    'l3::Utah Mammoth': 'UTAH JAZZ_DC-ONE',
+    'l4::Austin FC': 'AUSTIN_FC',
+    'l4::FC Cincinnati': 'FC_CINCINNATI',
+    'l4::LA Galaxy': 'LA_GALAXY-DIGNITY_HEALTH_SPORTS_PARK',
+    'l4::Nashville SC': 'NASHVILLE SC',
+    'l4::Philadelphia Union': 'PHILADELPHIA_UNION',
+    'l4::Toronto FC': 'TORONTO_FC (BMO FIELD)',
+    'l5::Edmonton Elks': 'EDMONTON_ELKS',
+    'l5::Ottawa Redblacks': 'OTTAWA REDBLACKS_DC-ONE',
+    'l7::Mississippi State Bulldogs': 'UNIVERSITY_MISSISSIPPI_STATE',
+    'l9::Clemson Tigers': 'UNIVERSITY_CLEMSON',
+    'l8::Michigan State Spartans': 'UNIVERSITY_MICHIGAN_STATE',
+    'l8::USC Trojans': 'UNIVERSITY_SOUTHERN_CALIFORNIA',
+    'l7::Arkansas Razorbacks': 'UNIVERSITY_ARKANSAS',
+    'l17::UConn Huskies': 'UNIVERSITY_CONNECTICUT',
+    'l32::UConn Huskies': 'UNIVERSITY_CONNECTICUT',
+    'l11::Tulane Green Wave': 'UNIVERSITY_TULANE',
+    'l11::South Florida Bulls': 'UNIVERSITY_SOUTH_FLORIDA_DC-ONE',
+    'excluded::Ithaca College': 'UNIVERSITY_ITHACA_COLLEGE',
+    'l7::Tennessee Volunteers': 'UNIVERSITY_TENNESSEE',
+    'l10::Iowa State Cyclones': 'IOWA STATE_UNIVERSITY',
+    'l17::Notre Dame Fighting Irish': 'UNIVERSITY_NOTRE_DAME',
+    'l14::Kent State Golden Flashes': 'UNIVERSITY_KENT STATE_DC-ONE',
+    'l14::Ball State Cardinals': 'UNIVERSITY_BALL_STATE',
+    'l10::Baylor Bears': 'UNIVERSITY_BAYLOR',
+    'l11::Army Black Knights': 'UNIVERSITY_ARMY_WEST_POINT',
+    'l27::East Tennessee State Buccaneers': 'UNIVERSITY_EAST TENNEESEE ST_DC-ONE',
+    'l35::Robert Morris Colonials': 'UNIVERSITY_ROBERT_MORRIS',
+    'l9::SMU Mustangs': 'UNIVERSITY_SMU',
+    'l9::Syracuse Orange': 'UNIVERSITY_SYRACUSE-AC7A1H',
+    'l8::Iowa Hawkeyes': 'UNIVERSITY_IOWA_HAWKEYES',
+    'l8::Michigan Wolverines': 'UNIVERSITY_MICHIGAN',
+    'l20::Idaho Vandals': 'UNIVERSITY_IDAHO',
+    'l16::San Diego State Aztecs': 'UNIVERSITY_SAN DIEGO STATE_DCONE',
+    'l15::Liberty Flames': 'UNIVERSITY_LIBERTY - B1697H',
+    'l9::Wake Forest Demon Deacons': 'UNIVERSITY_WAKE_FOREST',
+    'l8::Purdue Boilermakers': 'UNIVERSITY_PURDUE',
+    'l26::UT Arlington Mavericks': 'UNIVERSITY_TEXAS ARLINGTON',
+    'l7::Auburn Tigers': 'UNIVERSITY_AUBURN',
+    'l9::Virginia Cavaliers': 'UNIVERSITY_VIRGINIA',
+    'l11::Rice Owls': 'UNIVERSITY_RICE',
+    'l7::South Carolina Gamecocks': 'UNIVERSITY_SOUTH_CAROLINA',
+    'excluded::Ryerson University': 'TORONTO METROPOLITAN UNIVERSITY (RYERSON)',
+    'l8::Minnesota Golden Gophers': 'UNIVERSITY_MINNESOTA',
+    'l11::North Texas Mean Green': 'UNIVERSITY_NORTH_TEXAS_DC_ONE',
+    'l7::Georgia Bulldogs': 'UNIVERSITY_GEORGIA',
+    'l7::Vanderbilt Commodores': 'UNIVERSITY_VANDERBILT',
+    'l8::Wisconsin Badgers': 'UNIVERSITY_WISCONSIN_DC-ONE',
+    'l9::Virginia Tech Hokies': 'UNIVERSITY_VIRGINIA_TECH',
+    'l10::BYU Cougars': '24.11.6',
+    'l12::UTEP Miners': 'UNIVERSITY_UTEP',
+    'l8::Washington Huskies': 'UNIVERSITY_WASHINGTON',
+    'l9::Stanford Cardinal': 'UNIVERSITY_STANFORD',
+    'excluded::Northern Michigan Wildcats': 'UNIVERSITY_NMU',
+    'l9::Pittsburgh Panthers': 'UNIVERSITY_PITTSBURGH',
+    'l8::UCLA Bruins': 'UNIVERSITY_UCLA',
+    'l9::North Carolina Tar Heels': 'UNIVERSITY_NORTH_CAROLINA',
+    'l34::Denver Pioneers': 'UNIVERSITY_DENVER_DCONE',
+    'l8::Rutgers Scarlet Knights': 'UNIVERSITY_RUTGERS',
+    'l18::New Hampshire Wildcats': 'UNIVERSITY_NEW_HAMPSHIRE',
+    'l37::New Hampshire Wildcats': 'UNIVERSITY_NEW_HAMPSHIRE',
+    'l7::Missouri Tigers': 'UNIVERSITY_MISSOURI - B245BH',
+    'l7::Texas A&M Aggies': 'UNIVERSITY_TEXAS_A&M',
+    'l9::Boston College Eagles': 'UNIVERSITY_BOSTON_COLLEGE',
+    'l7::Florida Gators': '26.05.8',
+    'l10::Kansas Jayhawks': 'UNIVERSITY_KANSAS',
+    'l9::Florida State Seminoles': 'UNIVERSITY_FLORIDA_STATE',
+    'l9::Duke Blue Devils': 'UNIVERSITY_DUKE - AF5C9H',
+    'l32::Xavier Musketeers': 'UNIVERSITY_XAVIER',
+    'l7::Alabama Crimson Tide': 'UNIVERSITY_ALABAMA',
+    'l7::Ole Miss Rebels': 'UNIVERSITY_OLE_MISS',
+    'l7::Texas Longhorns': 'UNIVERSITY_TEXAS',
+    'l9::Louisville Cardinals': 'UNIVERSITY_LOUISVILLE',
+    'l10::Arizona Wildcats': 'UNIVERSITY_ARIZONA',
+    'l9::Georgia Tech Yellow Jackets': 'UNIVERSITY_GEORGIA TECH',
+    'l7::LSU Tigers': 'UNIVERSITY_LSU',
+    'l10::Cincinnati Bearcats': 'UNIVERSITY_CINCINATTI',
+    'l37::UMass Lowell River Hawks': 'UNIVERSITY_UMASS_LOWELL',
+    'l8::Illinois Fighting Illini': 'UNIVERSITY_ILLINOIS',
+    // Added Nov 29 2026 from the live Customers folder listing
+    'l3::Tampa Bay Lightning': 'AMALIE_ARENA_TAMPA_BAY_LIGHTNING',
+    'l1::Brooklyn Nets': 'BARCLAYS CENTER',
+    'l2::Cleveland Guardians': 'CLEVELAND_INDIANS',
+    'l3::Seattle Kraken': 'CLIMATE_PLEDGE_ARENA_B1045H',
+    'l6::Seattle Storm': 'CLIMATE_PLEDGE_ARENA_B1045H',
+    'l2::Los Angeles Dodgers': 'DODGER_STADIUM_B466EH',
+    'l12::North Dakota State Bison': 'FARGO_DOME_ND',
+    'l39::North Dakota State Bison': 'FARGO_DOME_ND',
+    'l4::Inter Miami CF': 'Inter Miami FC',
+    'l4::Sporting Kansas City': 'KANSAS_CITY_SPORTING',
+    'other::Sprint Center - Kansas City': 'KANSAS_CITY_SPRINT_CENTER',
+    'l1::LA Clippers': 'LOS_ANGELES_CLIPPERS',
+    'l0::Indianapolis Colts': 'LUCAS_OIL_STADIUM_INDY_COLTS',
+    'l4::Minnesota United FC': 'MN_UNTIED_FC_DC-ONE',
+    'l2::New York Mets': 'NY METS-EPCN BCA44H',
+    'l3::New York Islanders': 'NY_ISLANDERS_(UBS ARENA)',
+    'l4::New York Red Bulls': 'NY_RED_BULLS',
+    'l8::Northwestern Wildcats': 'NORTHWESTERN_UNIVERSITY',
+    'l2::Athletics': 'OAKLAND ATHLETICS_DC-ONE',
+    'other::Worcester Red Sox': 'POLAR_PARK_WOOSOX',
+    'l4::San Diego FC': 'SNAPDRAGON STADIUM',
+    'l1::Los Angeles Lakers': 'STAPLES_CENTER',
+    'l3::Los Angeles Kings': 'STAPLES_CENTER',
+    'l6::Los Angeles Sparks': 'STAPLES_CENTER',
+    'l3::Vegas Golden Knights': 'TMOBILE_ARENA_MGM_VEGAS',
+    'l5::Hamilton Tiger-Cats': 'HAMILTON_TIGERCATS_TIM_HORTONS_FIELD',
+    'l10::West Virginia Mountaineers': 'UNIVERSITY_WEST_VIRGINIA',
+    'l11::UTSA Roadrunners': 'ALAMODOME',
+  };
+  function sharePointUrl(folderName){
+    return 'https://evertz1.sharepoint.com/sites/DCProductGroup/Shared%20Documents/Forms/AllItems.aspx?id=%2Fsites%2FDCProductGroup%2FShared%20Documents%2FCustomers%2F' + encodeURIComponent(folderName) + '&viewid=40326d5a%2D9d1d%2D490e%2D8c08%2Db1d8551c2d8b';
+  }
+  // A small red "broken folder" glyph for customers we could NOT confirm a real folder for,
+  // so it's visually obvious this one needs to be created/linked by hand rather than looking
+  // like a working link that quietly 404s.
+  var FOLDER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 5.5C2 4.7 2.7 4 3.5 4H9l2 2h9.5c.8 0 1.5.7 1.5 1.5V18c0 .8-.7 1.5-1.5 1.5h-17C2.7 19.5 2 18.8 2 18V5.5Z"/></svg>';
+  var BROKEN_FOLDER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5C2 4.7 2.7 4 3.5 4H9l2 2h9.5c.8 0 1.5.7 1.5 1.5V18c0 .8-.7 1.5-1.5 1.5h-17C2.7 19.5 2 18.8 2 18V5.5Z"/><path d="M9.5 10.5l5 5m0-5l-5 5"/></svg>';
+
+  function rowFor(docId, name){
+    var d = leagues.get(docId); if (!d) return {};
+    var list = d.teams || d.rows || [];
+    for (var i = 0; i < list.length; i++) if ((list[i].team || list[i].customer) === name) return list[i];
+    return {};
+  }
+  function folderLinkHtml(docId, name){
+    var folder = rowFor(docId, name).folder || FOLDER_LINKS[docId + '::' + name];
+    if (folder){
+      return '<a href="'+esc(sharePointUrl(folder))+'" target="_blank" rel="noopener" class="ico-folder" title="Open customer folder">'+FOLDER_SVG+'</a>';
+    }
+    return '<span class="ico-nofolder" title="No confirmed SharePoint folder yet">'+BROKEN_FOLDER_SVG+'</span>';
+  }
+
+  // Official Jira "logomark" (simple-icons project, MIT licensed), inlined so the exported/offline
+  // copy needs no network fetch. Colored with Atlassian's Jira blue.
+  var JIRA_ICON_SVG = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="#2684FF" d="M11.571 11.513H0a5.218 5.218 0 0 0 5.232 5.215h2.13v2.057A5.215 5.215 0 0 0 12.575 24V12.518a1.005 1.005 0 0 0-1.005-1.005zm5.723-5.756H5.736a5.215 5.215 0 0 0 5.215 5.214h2.129v2.058a5.218 5.218 0 0 0 5.215 5.214V6.758a1.001 1.001 0 0 0-1.001-1.001zM23.013 0H11.455a5.215 5.215 0 0 0 5.215 5.215h2.129v2.057A5.215 5.215 0 0 0 24 12.483V1.005A1.001 1.001 0 0 0 23.013 0Z"/></svg>';
+
+  // Jira "Customer Information" ticket links, keyed by "<leagueDocId>::<exact team/customer name>".
+  var JIRA_LINKS = {
+    'l3::Anaheim Ducks': 'https://evertz.atlassian.net/browse/LMSUP-1509',
+    'l2::Arizona Diamondbacks': 'https://evertz.atlassian.net/browse/LMSUP-1505',
+    'l2::Athletics': 'https://evertz.atlassian.net/browse/LMSUP-1517',
+    'l2::Baltimore Orioles': 'https://evertz.atlassian.net/browse/LMSUP-1526',
+    'l28::Butler Bulldogs': 'https://evertz.atlassian.net/browse/LMSUP-1547',
+    'l32::Butler Bulldogs': 'https://evertz.atlassian.net/browse/LMSUP-1547',
+    'l3::Carolina Hurricanes': 'https://evertz.atlassian.net/browse/LMSUP-1518',
+    'l1::Charlotte Hornets': 'https://evertz.atlassian.net/browse/LMSUP-1529',
+    'l0::Chicago Bears': 'https://evertz.atlassian.net/browse/LMSUP-1523',
+    'l2::Chicago Cubs': 'https://evertz.atlassian.net/browse/LMSUP-1527',
+    'l4::Chicago Fire FC': 'https://evertz.atlassian.net/browse/LMSUP-1536',
+    'l2::Chicago White Sox': 'https://evertz.atlassian.net/browse/LMSUP-1528',
+    'l2::Cincinnati Reds': 'https://evertz.atlassian.net/browse/LMSUP-1566',
+    'l9::Clemson Tigers': 'https://evertz.atlassian.net/browse/LMSUP-1540',
+    'l2::Cleveland Guardians': 'https://evertz.atlassian.net/browse/LMSUP-1567',
+    'l2::Colorado Rockies': 'https://evertz.atlassian.net/browse/LMSUP-1511',
+    'l3::Columbus Blue Jackets': 'https://evertz.atlassian.net/browse/LMSUP-1592',
+    'l0::Denver Broncos': 'https://evertz.atlassian.net/browse/LMSUP-1554',
+    'l9::Duke Blue Devils': 'https://evertz.atlassian.net/browse/LMSUP-1541',
+    'l4::FC Cincinnati': 'https://evertz.atlassian.net/browse/LMSUP-1563',
+    'l3::Florida Panthers': 'https://evertz.atlassian.net/browse/LMSUP-1519',
+    'l9::Florida State Seminoles': 'https://evertz.atlassian.net/browse/LMSUP-1487',
+    'l1::Golden State Warriors': 'https://evertz.atlassian.net/browse/LMSUP-1530',
+    'l4::Inter Miami CF': 'https://evertz.atlassian.net/browse/LMSUP-1504',
+    'l0::Kansas City Chiefs': 'https://evertz.atlassian.net/browse/LMSUP-1510',
+    'l10::Kansas Jayhawks': 'https://evertz.atlassian.net/browse/LMSUP-1542',
+    'l14::Kent State Golden Flashes': 'https://evertz.atlassian.net/browse/LMSUP-1549',
+    'l4::LA Galaxy': 'https://evertz.atlassian.net/browse/LMSUP-1537',
+    'l15::Liberty Flames': 'https://evertz.atlassian.net/browse/LMSUP-1500',
+    'l1::LA Clippers': 'https://evertz.atlassian.net/browse/LMSUP-1531',
+    'l3::Los Angeles Kings': 'https://evertz.atlassian.net/browse/LMSUP-1520',
+    'l1::Los Angeles Lakers': 'https://evertz.atlassian.net/browse/LMSUP-1532',
+    'l15::Middle Tennessee Blue Raiders': 'https://evertz.atlassian.net/browse/LMSUP-1561',
+    'l3::Toronto Maple Leafs': 'https://evertz.atlassian.net/browse/LMSUP-1594',
+    'l1::Toronto Raptors': 'https://evertz.atlassian.net/browse/LMSUP-1594',
+    'l4::Nashville SC': 'https://evertz.atlassian.net/browse/LMSUP-1564',
+    'l3::Nashville Predators': 'https://evertz.atlassian.net/browse/LMSUP-1559',
+    'l3::New Jersey Devils': 'https://evertz.atlassian.net/browse/LMSUP-1521',
+    'l8::Ohio State Buckeyes': 'https://evertz.atlassian.net/browse/LMSUP-1562',
+    'l8::Purdue Boilermakers': 'https://evertz.atlassian.net/browse/LMSUP-1543',
+    'l8::Rutgers Scarlet Knights': 'https://evertz.atlassian.net/browse/LMSUP-1544',
+    'l1::Sacramento Kings': 'https://evertz.atlassian.net/browse/LMSUP-1533',
+    'l1::San Antonio Spurs': 'https://evertz.atlassian.net/browse/LMSUP-1534',
+    'l4::San Diego FC': 'https://evertz.atlassian.net/browse/LMSUP-1565',
+    'l16::San Diego State Aztecs': 'https://evertz.atlassian.net/browse/LMSUP-1555',
+    'l9::SMU Mustangs': 'https://evertz.atlassian.net/browse/LMSUP-1568',
+    'l4::Sporting Kansas City': 'https://evertz.atlassian.net/browse/LMSUP-1560',
+    'l9::Stanford Cardinal': 'https://evertz.atlassian.net/browse/LMSUP-1499',
+    'l3::Tampa Bay Lightning': 'https://evertz.atlassian.net/browse/LMSUP-1593',
+    'l8::UCLA Bruins': 'https://evertz.atlassian.net/browse/LMSUP-1545',
+    'l9::North Carolina Tar Heels': 'https://evertz.atlassian.net/browse/LMSUP-1502',
+    'l17::UConn Huskies': 'https://evertz.atlassian.net/browse/LMSUP-1538',
+    'l32::UConn Huskies': 'https://evertz.atlassian.net/browse/LMSUP-1538',
+    'l34::Denver Pioneers': 'https://evertz.atlassian.net/browse/LMSUP-1556',
+    'l10::Houston Cougars': 'https://evertz.atlassian.net/browse/LMSUP-1539',
+    'l7::Missouri Tigers': 'https://evertz.atlassian.net/browse/LMSUP-1498',
+    'l18::New Hampshire Wildcats': 'https://evertz.atlassian.net/browse/LMSUP-1557',
+    'l37::New Hampshire Wildcats': 'https://evertz.atlassian.net/browse/LMSUP-1557',
+    'l11::North Texas Mean Green': 'https://evertz.atlassian.net/browse/LMSUP-1558',
+    'l8::USC Trojans': 'https://evertz.atlassian.net/browse/LMSUP-1546',
+    'l1::Utah Jazz': 'https://evertz.atlassian.net/browse/LMSUP-1589',
+    'l3::Utah Mammoth': 'https://evertz.atlassian.net/browse/LMSUP-1589',
+    'l9::Wake Forest Demon Deacons': 'https://evertz.atlassian.net/browse/LMSUP-1503',
+    'l0::Washington Commanders': 'https://evertz.atlassian.net/browse/LMSUP-1525',
+  };
+  function jiraLinkHtml(docId, name){
+    var url = rowFor(docId, name).jira || JIRA_LINKS[docId + '::' + name];
+    if (!url) return '';
+    return '<a href="'+esc(url)+'" target="_blank" rel="noopener" title="Open Jira ticket">'+JIRA_ICON_SVG+'</a>';
+  }
+
+  // ---------- prospective-customer drawing links (from the "DC Opportunities Pipeline" /
+  // "Venue Confluence" sheet — Customer -> latest Drawing, matched to tracker names using the
+  // same verified-only discipline as the folder/Jira links: exact or safely-unique matches only). ----------
+  var DRAWING_LINKS = {
+    'l0::Arizona Cardinals': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EUuYnOK-6-VMrI2FwbukSMsBF6OWj2yJzze08COL_qsn_A?e=wZbqVU',
+    'l0::Buffalo Bills': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EaZX5McStjlJtlhhw-xJ1XwBn74Njn1i2epgD_jneW6rhA?e=o4j8mF',
+    'l0::Carolina Panthers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQB6XJeZ8uiVTYl0ET3lfg-QAZkkt4sLp0Gh8dq5CQbvWAw?e=ivlD49',
+    'l0::Cleveland Browns': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/ERKc7GZtMZ9DuV3mtz5_CgQB9pN-cP1Pn43c1gNUTwz8cQ?e=pSNKD6',
+    'l0::Denver Broncos': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQBdIpLWRMMES6UkEh-f8gf1AfDP__cGRB7sPaz-gdu5Pgk?e=TTe23V',
+    'l0::Las Vegas Raiders': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQDIDlID7jjpSKP9due0AFmYAf4RtoZeQrynEmcfKzTao7s?e=eSNRHr',
+    // SoFi Stadium (2026-03-19) supersedes the older LA RAMs-only drawing (2025-10-28) and is
+    // shared with the Chargers, who play the same venue.
+    'l0::Los Angeles Rams': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQB-y_5MOGSvSY7gHiggw1fSAdjzGR7JgdN3QLVp96rYd0U?e=x3DJSE',
+    'l0::Los Angeles Chargers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQB-y_5MOGSvSY7gHiggw1fSAdjzGR7JgdN3QLVp96rYd0U?e=x3DJSE',
+    // Shared-venue drawings: same drawing attached to every team at that venue.
+    'l1::New York Knicks': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQCvBs05GnTzSZIsgc7urKZVAXOhcYQL5TV63GXRM7QqyKI?e=hFxqlo',
+    'l3::New York Rangers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQCvBs05GnTzSZIsgc7urKZVAXOhcYQL5TV63GXRM7QqyKI?e=hFxqlo',
+    'l1::Boston Celtics': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQDhUans9PtKQYl1cEWawiY3AUlhrjIdrx2lnrJfUfDRwo0?e=Y5XQct',
+    'l3::Boston Bruins': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQDhUans9PtKQYl1cEWawiY3AUlhrjIdrx2lnrJfUfDRwo0?e=Y5XQct',
+    'l1::Toronto Raptors': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/ERArqtckkOBOodrSUtwo5ZoB3RfqjZw2ow5wVeo5qhn-0g?e=F4Y2Er',
+    'l3::Toronto Maple Leafs': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/ERArqtckkOBOodrSUtwo5ZoB3RfqjZw2ow5wVeo5qhn-0g?e=F4Y2Er',
+    'l1::Denver Nuggets': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQADL8gz74J_Q464w6-BWz8IAQeoF6WfPVIz42xlpEdkxVg?e=QYhxTI',
+    'l3::Colorado Avalanche': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQADL8gz74J_Q464w6-BWz8IAQeoF6WfPVIz42xlpEdkxVg?e=QYhxTI',
+    'l4::Vancouver Whitecaps FC': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/Eb482Jj0XqtGtygNJ11HRvgBvjx6jlLWiC44BQ5Nu-v3Cw?e=qSkdFF',
+    'l5::BC Lions': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/Eb482Jj0XqtGtygNJ11HRvgBvjx6jlLWiC44BQ5Nu-v3Cw?e=qSkdFF',
+    'l0::New York Giants': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EfC6-Fd_OvpFkeXNsapiW28BQhjA9FQbOWfTbNzuJPMUtg?e=Gdugyg',
+    'l0::New York Jets': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EfC6-Fd_OvpFkeXNsapiW28BQhjA9FQbOWfTbNzuJPMUtg?e=Gdugyg',
+    'l0::New Orleans Saints': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/ER9HlTYvCt9OplQXAGbPBu8B1Y_SGXSVVKrO76HhWm94Uw?e=hRAL4A',
+    'l1::New Orleans Pelicans': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/ER9HlTYvCt9OplQXAGbPBu8B1Y_SGXSVVKrO76HhWm94Uw?e=hRAL4A',
+    'other::Worcester Red Sox': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/ETpdxyge0HtPn6jz8hO7qYgBKaEfUPRyzsEVCL-Tz4bXJw?e=Lv8gge',
+    'l0::Minnesota Vikings': 'https://evertz1-my.sharepoint.com/:x:/g/personal/ryepuri_evertz_com/IQCy0UA2kTSrSb7anOcYOPB-AXgZmi-8b6etelMcF6VUH0Y?e=hrNMUW',
+    'l0::Philadelphia Eagles': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EeLMojgcHzREsdvYUuW7bdQBhx7MYnrXy5IaYxBus0QWDQ?e=xvCQIb',
+    'l0::Pittsburgh Steelers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EQzTe5eLbKBKmm8RUzNgeU8BVGpSZhWqMeLdW0wHWOHQ-Q?e=X7e9gY',
+    'l0::Tampa Bay Buccaneers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQCFGkus3nFLToPbwCGcBd7WAaOGkxg-gFKfjOo6I3Gocyg?e=3OpSF0',
+    'l0::Tennessee Titans': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/ESAMw0MF3q9AnnILjFSF9QYBHDvM4I19AC9zmWV5wtC6EQ?e=yT78Nd',
+    'l0::Washington Commanders': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EXD9c9Fzhm1OmUzMy_kTXA0BwQQ819IQI618m58q3Vdtug?e=D0RxSO',
+    'l10::BYU Cougars': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQCTcDp4L4s1Ta8mAT2pXkGgATajBNtxY1lrSJrnRJOUWm8?e=QGjdJa',
+    'l10::Baylor Bears': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/Ee0aj-qAy9lIpynXfoejTB4BOh9Vr3oayCI7ASbBi0D0OA?e=wph2fn',
+    'l10::West Virginia Mountaineers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQBqasiCXvlrTLmEAeVOEyASAf6QQB1-0ogajk6uUf2r5aY?e=bcMpIt',
+    'l11::Charlotte 49ers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EfHrpRr6aINBjroBtbb0bxkBnuVjV7dxyrI9WtAxmrQXjw?e=SlkQ5E',
+    'l11::Florida Atlantic Owls': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQBtl72vIM27T6frNgrFnAMpAa9jrb4_spECpKtwFn_xShs?e=4Y8vTv',
+    'l11::South Florida Bulls': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQCwk5RCsID8S5pOZ3bQ57-jAZkI61JK5gD3Zif4M2utvbk?e=BgZIK3',
+    'l12::Wyoming Cowboys': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/ETMFPwckIv9JkMggRjAh9MIBixvSsarn6iwWVtmadVeUog?e=PABgKV',
+    'l13::Georgia Southern Eagles': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EcXeh_4awLpDrUBeGI9uo2gBYaHELRxwqo4WuhazgDKOHw?e=GM13kt',
+    'l13::Georgia State Panthers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQAL8lM6wwqwRpocTDMqrbKbAQDoYlapj5qG3kRpefNG20w?e=cKeAfc',
+    'l14::Kent State Golden Flashes': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EWjXoego7iNJlBBCdJqs9VoBY0JKnXL6srLvbXiefZP_sA?e=1D2f07',
+    'l15::Liberty Flames': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQDXdHs5njiCRKaX0RfesJt3AXmJXoxdiRDVGyCJ1qwIbd4?e=wZ7Gvn',
+    'l17::Notre Dame Fighting Irish': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQC45F5Hj0IzSI6Cy1YLdXrtAX7CW-pEUoU_5GrHMw4p00s?e=3kJXk7',
+    'l1::Brooklyn Nets': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EW3IXCl-yEFJiuNZy6Ti2d4BYjmOhX-ODoQFLAvgr33-EQ?e=inuvT7',
+    'l1::Golden State Warriors': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQB9lczWKfRsQ5vXa99XYQ20AVW2haHF3Oo2iBubNeFPytM?e=7xcuoA',
+    'l1::LA Clippers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQB-EF6En_QDQ6zR60ID5PkEAXvsWL26bjU8hd31_yAYpjs?e=IPkaYM',
+    'l1::Memphis Grizzlies': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/Ea-4p2Yn4IhGh1LTh_ZGbNQBZMB5O7_W4m2EUixBhPnHwg?e=JM46bW',
+    'l1::Milwaukee Bucks': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQBmr1XCzE6MQqzI5K5Mt5bvASbH1ccObIWdoRzf61bS54I?e=RFKNqn',
+    'l1::Phoenix Suns': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQDMGvNqmB1JTI8r_o_kDxnEAVGNui-q4jTa82J5vSH_HUc?e=pyRboT',
+    'l6::Phoenix Mercury': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQDMGvNqmB1JTI8r_o_kDxnEAVGNui-q4jTa82J5vSH_HUc?e=pyRboT',
+    'l1::Portland Trail Blazers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/Ed5u5hKSRb1Jm1Bgn8S-qdQBm56EdNdkOkjYuI5KrkaCrw?e=9LbPpo',
+    'l1::San Antonio Spurs': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQCuTHY2Sh-QT64gXcVdZj1dAW7xZc9kB3xR9_NVVAWRTt4?e=w6bcTP',
+    'l1::Utah Jazz': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EdghMr_I3HNHnP06A_UTSt4BvCmrZ-TyP9Qszur3wH2TqQ?e=cx96UQ',
+    'l25::Villanova Wildcats': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQA_-zlRNdfATa_2Ankd4OSKARtB4q-n_z63SiM2AC4m3mA?e=ToGYi3',
+    'l26::North Alabama Lions': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQDkK-G6XjVeQKaeaOBuGrHfAWkkcFHOLph-V4ojjt6C7Yw?e=KuUbsH',
+    'l2::Atlanta Braves': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EcUUfgdex-ZJphfrOSTZhnEByjoVzfldMQIxB0-7zSLApQ?e=FXJdSR',
+    'l2::Baltimore Orioles': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EVwIoIj43oBCmerUhdAaoHwBwrenGHwYd3ZvkNkHEvDoQQ?e=ePGA3r',
+    'l2::Boston Red Sox': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EWtdKp0EC1pGhpb9RX8m98EBGaWDfmPyLN88bXhpfo9SZg?e=kUGlbd',
+    'l2::Chicago Cubs': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/ETRteqfhJ3ZMpIgtsLPqSfcBGlNRYZA-aD2nwV-bpy3ezw?e=KXvbP3',
+    'l2::Chicago White Sox': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQAuyWqI3HjdT5PwISAUGLqKAbO368BjScdPKxu1biwEYrI?e=tIP7G7',
+    'l2::Cleveland Guardians': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EVS651b5MdZBllJdVNNqwfsBp3jIOPdUuwr60JlMI_phRw?e=DA9dcm',
+    'l2::New York Yankees': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EYMLy8JW_IVNudevl7ir9IcBc04A1KNrKhAohNo6ZI9E3A?e=aCurzb',
+    'l2::San Francisco Giants': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQA4DNTZ8iSlT44XBUMYhQaCAXX_rhpfFuhnLbOdR-WiIJQ?e=UorprH',
+    'l2::St. Louis Cardinals': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EU8JuhHjryxPoZgPgSeegAoBFVkN_BkTRj95vzLTntKc9g?e=pdWffy',
+    'l2::Tampa Bay Rays': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EUQtJl96sn1ErWIRSziGdQwBrE6JS5J0BnRHrWPY1U3Tcg?e=biwVrW',
+    'l32::Villanova Wildcats': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQA_-zlRNdfATa_2Ankd4OSKARtB4q-n_z63SiM2AC4m3mA?e=ToGYi3',
+    'l32::Xavier Musketeers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/Ed9hYrFYx-BKph76913DdKEBScRrJv6lm4obCA0AixHmbg?e=yppCep',
+    'l34::Pepperdine Waves': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/Ee1UEHmanHFFvgj7U-sqXKkBg2dMy3Giw1Vsq8wkN_jTQA?e=0e5mXR',
+    'l37::UMass Lowell River Hawks': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQBTChushRrySYKrKq9arv2uAREeKJ8v1r9EPOx_gUd3n0I?e=jHK9d6',
+    'l3::Anaheim Ducks': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EUCyf-oTEUJHruLchyGKAM8BMMI5YzcjX-kkUhI0_CsLBA?e=wQCuNh',
+    'l3::Calgary Flames': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EbzaM7HFRcBFk6cfj_tzKoQB8ycuDZVl1zNNbMSpGw8KMQ?e=3IYTia',
+    'l3::Carolina Hurricanes': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQDPa96SIeaOQIeKVNFxabW-AcJj2fWn8499bMMRHGvsGkE?e=9bHOTg',
+    'l3::Columbus Blue Jackets': 'https://evertz1-my.sharepoint.com/:x:/g/personal/ryepuri_evertz_com/EZRIbO7T0ddOt5VrZixptLMBNSnJP2KKwGasub6eg-SZ1w?e=tCAirU',
+    'l3::Edmonton Oilers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/Ec0lO5RPJc9MjAcHkdtiyL0B8lKZaiyO9vYPkO2Ozz5dCQ?e=FvPuyA',
+    'l3::Minnesota Wild': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EfjUXZuD7mpCgAu8CdXUVZkBSNZI-EDYtBk_-0Mba5_fjA?e=sobmHB',
+    'l3::New York Islanders': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/ESH9QOBDdspGrVyB3ypWrysBqHMGGBUAQeEfhD3G1V2jeg?e=lkM0ne',
+    'l3::Pittsburgh Penguins': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EYUSEno3JlhFoOd6Zurd-6wBEABFmD_qH8SFTbJPJBC1gQ?e=VaJ19n',
+    'l3::San Jose Sharks': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EWj1iOt75pBEh3jvByFdVdkBmzUoqU_8drJJWL0cdQXtlg?e=47vWzZ',
+    'l3::Seattle Kraken': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EZmmlf0vhEFAq_h0oFM1d4gBQzTiVvELToe7pLjXC4_EvQ?e=r4UPBQ',
+    // Seattle Storm (WNBA) shares Climate Pledge Arena full-time with the Kraken.
+    'l6::Seattle Storm': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EZmmlf0vhEFAq_h0oFM1d4gBQzTiVvELToe7pLjXC4_EvQ?e=r4UPBQ',
+    'l3::St. Louis Blues': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQAl8X1EuwjkTLkDcgUamqx8ATIgZbysaZr3sqQVjdA4gWM?e=IstVvH',
+    'l3::Vegas Golden Knights': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EUXxto6DLr1Olei00QbZuBUBrixJWTS2WQtbTgszcrgBOw?e=0YQHa4',
+    'l4::Austin FC': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQAGxSCqbV5VToPkiWvNPluaAV3sMvBUFEq8v75U2jOYqrA?e=aqHGgp',
+    'l4::Inter Miami CF': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/ETMMWQFC02xIt1AUBXdkoM0BCBngUQqlTvQf8WB1O4qaHw?e=P92GaS',
+    'l4::LA Galaxy': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EV1Pxff3Q99ApphFpDxp81QBnZI32zJnBqKQDPUUn0prVA?e=lnPTFL',
+    'l4::New York City FC': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EePawZnmOxBLlLyKPrN8dS8BlyWik2agQzdfDbUkeMU7TQ?e=ZLITeQ',
+    'l4::New York Red Bulls': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EaftFlwq-U5Lp9IEVpBsXAgB7VJu4Z9VKxLd-70OIcH4gQ?e=4lyyoR',
+    'l7::LSU Tigers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQB21bWJKe_iS4DusAWCSsmVAdf66ownijpN-Oe8iegrJXk?e=6JdlJa',
+    'l7::Mississippi State Bulldogs': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQD_Kvs2lCBPRay0YVkhXdCKAS8t3-2Y-ISdi1aZTngfCwM?e=y9M16l',
+    'l7::Texas A&M Aggies': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EaYCYmld3OZKseHOs45F-AUBQjIvysU86ifx2JQ0zEFpag?e=Yxm69m',
+    'l7::Vanderbilt Commodores': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EXPZAvDLxORCrp7nDYo9bwUBS6p_3bZjQMKqxpeE-RT6uA?e=CL2Bxo',
+    'l8::Minnesota Golden Gophers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EVq2T6eKyMNBtAjeZf2Lf9wBZJrCsNp0sEG9RmVc1aTcnQ?e=el11ko',
+    'l8::Nebraska Cornhuskers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EdrlxsHjZyxFs3w44o03-zwBT6BwkQJ5AxB53kIss6EFlw?e=J2VM9z',
+    'l8::USC Trojans': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EXaUnQoTQlxJuVZNBmDvFkQBv1lpdyB1hc8AdL5lil2HkQ?e=rTp4vs',
+    'l9::Boston College Eagles': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQDfZSrOvP18R5gNn5qLLrVTAUDzlPZbky5V28zROrGKnc4?e=uQrROs',
+    'l9::California Golden Bears': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQB5zxk_9OAjQ5hokrKSKMBlASW0zl5qmOKV9TgImNfAiQ0?e=tcqLBQ',
+    'l9::Clemson Tigers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EUvrpDCecP1Hmyz4tI9fMxIBof_H81t6u28a8CnLkSifqA?e=DZG1Uf',
+    'l9::Duke Blue Devils': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EcfI7dZgEnNNqSMP2nwV2jQBmjahxHKr6tAr97cQerIyoA?e=5zDyBd',
+    'l9::Florida State Seminoles': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQBIZm45Bd--RbG-5dTbjI3FAVV5plVRPpdkHjS7TPMoQyQ?e=3UB2sA',
+    'l9::Georgia Tech Yellow Jackets': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQA7KtqP2f75T7pFd_fOu55QAe2vJoCIhKvurPuGzY6l-Qs?e=AsOelD',
+    'l9::NC State Wolfpack': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQC3ecRuA6vCTaTvnHIyDDT2AdpWEocjd3iYLpxBlYlD7ug?e=pbmObN',
+    'l9::North Carolina Tar Heels': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EeylsHri7yNJtSjBmj2d7OYBdi-Xh8TclIY7j-wnGPFqJA?e=5aJUzm',
+    'l9::Pittsburgh Panthers': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/ES_BGvCt2MVGodB03bxMmCkBmnSQUCiGkwHY9cbw_WD-xA?e=c8RiDT',
+    'l9::Wake Forest Demon Deacons': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EYwAHBJ2jyFPrJeYVEPmcekB7H-8mtZ7RtXymxPLDvDEzg?e=KKo3Hr',
+    'other::Dickies Arena': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQArw3KsIa7LS4hOMXpx8mCaAbJkr9Hx-hUzy25sBQjqr8A?e=bSk21G',
+    'other::Mobile Civic Center': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/IQCkzTzJcrU3TZYMcj6iGvZiAYvQ54Y561YsHACnA1K7qwM?e=U44dGQ',
+    'other::Oakland Colesium': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/ERX42QkEIadDs0Est44Ni8MBtBYF1kEBrV9p85VDe8Q1Hw?e=ICTkGS',
+    'other::South Bend Cubs': 'https://evertz1-my.sharepoint.com/:b:/g/personal/ryepuri_evertz_com/EVZzQihodo9Co0kFxmOIVLABxH6apU4_gYoBHy8jIP8xlg?e=gHRoDT',
+  };
+  // Simple network/system diagram glyph (nodes + connecting lines).
+  var DRAWING_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.6V11M7 15.6l3.3-3.1M17 15.6l-3.3-3.1"/><circle cx="12" cy="4.5" r="2.1"/><circle cx="5.5" cy="18" r="2.1"/><circle cx="18.5" cy="18" r="2.1"/></svg>';
+  function drawingLinkHtml(docId, name){
+    var url = rowFor(docId, name).drawing || DRAWING_LINKS[docId + '::' + name];
+    if (!url) return '';
+    return '<a href="'+esc(url)+'" target="_blank" rel="noopener" class="ico-drawing" title="Open latest system drawing">'+DRAWING_ICON_SVG+'</a>';
+  }
+
+  // Combined "Links" cell: folder-link icon (verified SharePoint folder, or a broken-folder
+  // glyph if none is confirmed — shown once a customer is a WIN), a Jira icon when a matching
+  // "Customer Information" ticket exists, and a network-diagram icon when a latest system
+  // drawing exists for this (prospective or current) customer.
+  function iconsCellHtml(docId, name, showFolder){
+    var parts = [];
+    if (showFolder) parts.push(folderLinkHtml(docId, name));
+    var jira = jiraLinkHtml(docId, name);
+    if (jira) parts.push(jira);
+    var drawing = drawingLinkHtml(docId, name);
+    if (drawing) parts.push(drawing);
+    if (!parts.length) return '<td><span class="td-muted">—</span></td>';
+    return '<td style="white-space:nowrap;"><span class="links">' + parts.join('') + '</span></td>';
+  }
+
+  // ---------- customer code (verified only, sourced from the Confluence "Customer Code and
+  // Contact" page's "Current Code" column — matched to tracker names via exact/verified matching
+  // only, same discipline as the folder and Jira links; left blank rather than guessed). ----------
+  var CUSTOMER_CODES = {
+    'l38::California Baptist Lancers': '26.05.8 DC-ONE',
+    'excluded::Ithaca College': '1.10.0',
+    'excluded::St. Cloud State University': '25.05.4 (DC-ONE)',
+    'l0::Arizona Cardinals': '1.13.2',
+    'l0::Atlanta Falcons': '25.05.2',
+    'l0::Baltimore Ravens': '1.8.2',
+    'l0::Carolina Panthers': '1.14.2',
+    'l0::Chicago Bears': '1.10.2',
+    'l0::Cincinnati Bengals': '1.14.2',
+    'l0::Cleveland Browns': '1.9.3',
+    'l0::Denver Broncos': '1.14.2',
+    'l0::Detroit Lions': 'live-media-rootfs-23.08-alpha-258-g83cc4658-2023-08-09-15-27',
+    'l0::Green Bay Packers': 'live-media-rootfs-23.08-alpha-258-g83cc4658-2023-08-09-15-27',
+    'l0::Jacksonville Jaguars': '1.14.0',
+    'l0::Kansas City Chiefs': '1.14.2',
+    'l0::Miami Dolphins': '1.8.2',
+    'l0::Minnesota Vikings': '25.05.4',
+    'l0::New York Giants': '24.05',
+    'l0::New York Jets': '24.05',
+    'l0::Philadelphia Eagles': '1.14.2',
+    'l0::Pittsburgh Steelers': '24.11',
+    'l0::Seattle Seahawks': '25.05.4',
+    'l0::Tampa Bay Buccaneers': '1.14',
+    'l0::Washington Commanders': '25.05.x (DC-ONE)',
+    'l10::Arizona Wildcats': '23.11.xx',
+    'l10::BYU Cougars': '24.11.6T28: 24.11.6',
+    'l10::Baylor Bears': '26.05.8',
+    'l10::Cincinnati Bearcats': '26.05',
+    'l10::Houston Cougars': 'DC-ONE 1.0',
+    'l10::Iowa State Cyclones': 'DC-ONE 1.0',
+    'l10::Kansas Jayhawks': '24.05',
+    'l10::UCF Knights': 'DC-ONE-LX 25.0??',
+    'l10::West Virginia Mountaineers': '26.05.8',
+    'l11::Army Black Knights': 'DC-ONE 1.0',
+    'l11::North Texas Mean Green': 'DC-ONE (26.05.4)',
+    'l11::Rice Owls': '1.14.2',
+    'l11::South Florida Bulls': 'DC-ONE 1.0',
+    'l11::Tulane Green Wave': '1.14.2',
+    'l12::North Dakota State Bison': '1.14.2',
+    'l12::UTEP Miners': '26.05 (DC-ONE-SE)',
+    'l13::Appalachian State Mountaineers': '25.05.4 DC-ONE',
+    'l14::Ball State Cardinals': '26.05',
+    'l14::Kent State Golden Flashes': 'DC-ONE 1.0',
+    'l15::Liberty Flames': '23.05.alpha - Matrox build',
+    'l16::Colorado State Rams': '1.14.2 DC-ONE',
+    'l16::San Diego State Aztecs': 'DC-ONE v1',
+    'l17::Notre Dame Fighting Irish': '24.05.2',
+    'l17::UConn Huskies': '1.10.2',
+    'l18::New Hampshire Wildcats': '1.14.2',
+    'l1::Atlanta Hawks': '26.05.8',
+    'l1::Brooklyn Nets': '26.05.8',
+    'l1::Charlotte Hornets': '26.05 (pick build for Horz/Vert Timing)',
+    'l1::Cleveland Cavaliers': '24.05.+',
+    'l1::Denver Nuggets': '25.05.4',
+    'l1::Golden State Warriors': '25.05.3',
+    'l1::Houston Rockets': '25.05.2',
+    'l1::Los Angeles Lakers': '1.14.1',
+    'l1::Memphis Grizzlies': '24.05+',
+    'l1::Miami Heat': '26.05.4',
+    'l1::Minnesota Timberwolves': '26.05.4',
+    'l1::New York Knicks': '26.05.8-2-g62057abd-2026-09-15-21-11',
+    'l1::Oklahoma City Thunder': '23.11',
+    'l1::Phoenix Suns': '25.05.4',
+    'l6::Phoenix Mercury': '25.05.4',
+    'l1::Sacramento Kings': '25.05.2',
+    'l1::San Antonio Spurs': '1.14.2',
+    'l1::Utah Jazz': 'DC-ONE 1.0',
+    'l20::Idaho Vandals': 'DC-ONE 1.0',
+    'l27::East Tennessee State Buccaneers': 'DC-ONE 1.0',
+    'l2::Arizona Diamondbacks': '25.05?',
+    'l2::Atlanta Braves': '24.11.6',
+    'l2::Baltimore Orioles': '25.05.3',
+    'l2::Chicago Cubs': '25.05.2',
+    'l2::Chicago White Sox': '1.14.2',
+    'l2::Cincinnati Reds': '1.13.1',
+    'l2::Cleveland Guardians': '1.14.2',
+    'l2::Colorado Rockies': '23.11',
+    'l2::Detroit Tigers': '24.11.4',
+    'l2::Los Angeles Dodgers': '23.11.3',
+    'l2::Milwaukee Brewers': '24.11.6?',
+    'l2::Minnesota Twins': '25.05.4',
+    'l2::New York Mets': '25.05.4',
+    'l2::New York Yankees': '24.05.7',
+    'l2::Pittsburgh Pirates': '24.05.x',
+    'l2::San Diego Padres': '1.14.2',
+    'l2::San Francisco Giants': '25.05.4',
+    'l2::Tampa Bay Rays': '25.05.3',
+    'l2::Washington Nationals': '23.11.3',
+    'l32::Creighton Bluejays': '25.05 DC-ONE-SE',
+    'l32::UConn Huskies': '1.10.2',
+    'l32::Xavier Musketeers': '25.05.4',
+    'l35::Robert Morris Colonials': '26.05.5 (DC-ONE)',
+    'l37::New Hampshire Wildcats': '1.14.2',
+    'l37::UMass Lowell River Hawks': '26.05.4',
+    'l39::North Dakota State Bison': '1.14.2',
+    'l3::Anaheim Ducks': '24.05.+',
+    'l3::Carolina Hurricanes': '1.13.2',
+    'l3::Colorado Avalanche': '25.05.4',
+    'l3::Columbus Blue Jackets': '1.14.2',
+    'l3::Detroit Red Wings': '24.11.6',
+    'l1::Detroit Pistons': '24.11.6', // same system as the Red Wings
+    'l3::Edmonton Oilers': '1.8.2',
+    'l3::Florida Panthers': '26.05.8',
+    'l3::Minnesota Wild': '26.05.8',
+    'l3::Nashville Predators': '25.05.3',
+    'l3::New Jersey Devils': '23.11.5',
+    'l3::New York Islanders': '1.13.2',
+    'l3::New York Rangers': '26.05.8-2-g62057abd-2026-09-15-21-11',
+    'l3::Seattle Kraken': '24.11.5',
+    'l6::Seattle Storm': '24.11.5',
+    'l3::Tampa Bay Lightning': '1.11',
+    'l3::Toronto Maple Leafs': '23.08.8',
+    'l3::Utah Mammoth': 'DC-ONE 1.0',
+    'l3::Vancouver Canucks': '25.05.2 - Replay23.11 - Clip Island',
+    'l4::Austin FC': '24.11.5',
+    'l4::Charlotte FC': '1.14.2',
+    'l4::FC Cincinnati': 'DC-ONE 1.14.2',
+    'l4::Nashville SC': 'DC-ONE 1.1 and live-media-rootfs-21.12.1-872-gd748787-2022-05-02-15-54',
+    'l4::New York City FC': 'Not Deployed Yet',
+    'l4::New York Red Bulls': '23.11.5',
+    'l4::Philadelphia Union': '2022_05',
+    'l4::San Diego FC': '25.05.xx',
+    'l4::Sporting Kansas City': '1.13.2',
+    'l5::Ottawa Redblacks': 'DC-ONE 1.0',
+    'l7::Arkansas Razorbacks': '26.05.8',
+    'l7::Auburn Tigers': '26.05.8',
+    'l7::Florida Gators': '26.05.4',
+    'l7::Georgia Bulldogs': '1.14.2',
+    'l7::Kentucky Wildcats': '24.05.7',
+    'l7::LSU Tigers': '26.05.8',
+    'l7::Mississippi State Bulldogs': '1.14.2',
+    'l7::Missouri Tigers': '1.14.2',
+    'l7::Texas A&M Aggies': '24.08.dev',
+    'l7::Vanderbilt Commodores': '26.05.4',
+    'l8::Illinois Fighting Illini': '25.05.2',
+    'l8::Iowa Hawkeyes': '26.05.8',
+    'l8::Michigan State Spartans': '26.05.4',
+    'l8::Michigan Wolverines': '26.05.4',
+    'l8::Minnesota Golden Gophers': '26.05.4',
+    'l8::Northwestern Wildcats': '26.05.8',
+    'l8::Ohio State Buckeyes': '26.05.4',
+    'l8::Purdue Boilermakers': '1.14.2',
+    'l8::Rutgers Scarlet Knights': '23.11.6',
+    'l8::UCLA Bruins': '25.05.4(maybe)',
+    'l8::Wisconsin Badgers': 'DC-ONE 1.0',
+    'l9::Boston College Eagles': '26.05.8',
+    'l9::California Golden Bears': 'DC-ONE',
+    'l9::Clemson Tigers': '25.05.4',
+    'l9::Duke Blue Devils': '23.08.8',
+    'l9::Florida State Seminoles': '1.14.2',
+    'l9::Georgia Tech Yellow Jackets': '25.05.4',
+    'l9::Louisville Cardinals': '26.05.4',
+    'l9::North Carolina Tar Heels': '26.05.4',
+    'l9::Pittsburgh Panthers': '26.05.4',
+    'l9::Stanford Cardinal': '23.11.5',
+    'l9::Syracuse Orange': '23.11.5',
+    'l9::Virginia Tech Hokies': '1.14',
+    'l9::Wake Forest Demon Deacons': '1.14.2',
+    'other::Charlotte Knights': 'DC-ONE 25.something',
+    'other::Choctaw Stadium': '25.05.4',
+    'other::Clear Creek ISD': 'DC-ONE 1.0',
+    'other::Dickies Arena': '23.11.5',
+    'other::Evansville Thunderbolts': 'DC-ONE v 1.0.1',
+    'other::Fort Wayne Tincaps': 'DC-ONE 25.something',
+    'other::Henderson Silver Knights': '1.14.2',
+    'other::Salt Lake Bees': '25.05.4',
+    'other::South Bend Cubs': '25.05.4',
+    'other::South Elgin High School': 'DC-ONE',
+    'other::Tampa Bay Rowdies': '26.05.4',
+    'other::Worcester Red Sox': '25.05.4',
+    // Added Nov 29 2026 from Brandon_Customer_Contact_Tracker_Risk.xlsx (Code (Confluence) column)
+    'l11::UTSA Roadrunners': '24.05.7',
+    'l4::Houston Dynamo FC': '25.05.4 (DC-ONE-SE)',
+    'other::Sprint Center - Kansas City': '1.14.2',
+    'excluded::Northern Michigan Wildcats': 'DC-ONE 1.1.1',
+    'other::Northwest ISD (DFW)': 'DC-ONE 26.05.4',
+    'l7::Ole Miss Rebels': '26.05.8',
+    'l0::San Francisco 49ers': '24.11.6',
+    'l7::South Carolina Gamecocks': '26.05.4',
+    'l3::Vegas Golden Knights': '1.14.2',
+    'l7::Tennessee Volunteers': '26.05.8',
+    'l7::Texas Longhorns': '26.05.8',
+    'l26::UT Arlington Mavericks': '1.14.2',
+  };
+  // codeValue is the row's own stored override (from an edit); falls back to the verified
+  // Confluence-sourced lookup when the row has never been edited. unlocked+idx render an
+  // editable textbox instead (wired by the caller); pass idx=null/unlocked=false for a
+  // read-only display (e.g. the By Assignee summary, which has no pencil of its own).
+  function customerCodeCellHtml(docId, name, codeValue, idx, unlocked){
+    var val = (codeValue !== undefined && codeValue !== null && codeValue !== '') ? codeValue : (CUSTOMER_CODES[docId + '::' + name] || '');
+    if (unlocked){
+      return '<td class="license-td"><input class="text-input" data-role="code" data-field="code" data-idx="'+idx+'" value="'+esc(val)+'" placeholder="-"></td>';
+    }
+    if (!val) return '<td><span class="td-muted">—</span></td>';
+    var short = val.length > 26 ? val.slice(0, 23) + '…' : val;
+    // Truncated values get a fast custom tooltip (short hover delay) plus a small "i" hint so
+    // it's obvious there's more to see on hover, instead of relying on the slow native title tooltip.
+    if (short !== val){
+      return '<td><span class="qtip code-val" tabindex="0" data-tip="'+esc(val)+'">'+esc(short)+'<span class="qtip-hint" aria-hidden="true">i</span></span></td>';
+    }
+    return '<td><span class="code-val">'+esc(short)+'</span></td>';
+  }
+
+  // ---------- rendering ----------
+
+  function renderAll(){
+    applyView();
+    renderOverview();
+    renderPeople();
+    renderScorecard();
+    renderGroups();
+    renderOther();
+    renderExcluded();
+    document.getElementById('lastSync').textContent = 'Version ' + APP_VERSION;
+    if (!window.__foundOnce){ window.__foundOnce = true; findFromHash(); }
+  }
+
+  function renderOverview(){
+    var el = document.getElementById('overview');
+    var groupTotals = {pro:{w:0,t:0}, fbs:{w:0,t:0}, fcs:{w:0,t:0}};
+    var overallW = 0, overallT = 0;
+    leagues.forEach(function(d){
+      if (d.kind !== 'roster') return;
+      var s = computeStats(d);
+      overallW += s.wins; overallT += s.total;
+      var gk = groupKeyFor(d);
+      if (gk){ groupTotals[gk].w += s.wins; groupTotals[gk].t += s.total; }
+    });
+    var overallPct = overallT ? (overallW/overallT*100) : 0;
+    // Other / Standalone Venues are all already-won, standalone customer deals (no target
+    // pool of their own), so they count fully toward the grand total of every venue customer.
+    var otherCount = 0;
+    var otherDoc = leagues.get('other');
+    if (otherDoc && otherDoc.rows) otherCount = otherDoc.rows.length;
+    var totalVenueWins = overallW + otherCount;
+    var tiles = [
+      {label:'Overall', wins:overallW, total:overallT, pct:overallPct, note:'Total Venue Customers: ' + totalVenueWins},
+      {label:'Pro Leagues', wins:groupTotals.pro.w, total:groupTotals.pro.t, pct: groupTotals.pro.t? groupTotals.pro.w/groupTotals.pro.t*100:0},
+      {label:'NCAA · FBS', wins:groupTotals.fbs.w, total:groupTotals.fbs.t, pct: groupTotals.fbs.t? groupTotals.fbs.w/groupTotals.fbs.t*100:0},
+      {label:'NCAA · FCS*', wins:groupTotals.fcs.w, total:groupTotals.fcs.t, pct: groupTotals.fcs.t? groupTotals.fcs.w/groupTotals.fcs.t*100:0}
+    ];
+    el.innerHTML = tiles.map(function(t){
+      return '<div class="tile"><div class="tile-top">' +
+        '<span class="label">'+esc(t.label)+'</span>' +
+        '<span class="pct" style="color:'+pctColor(t.pct)+'">'+fmtPct(t.pct)+'</span></div>' +
+        '<span class="value">'+t.wins+' <small>/ '+t.total+'</small></span>' +
+        '<div class="meter"><span style="width:'+t.pct.toFixed(1)+'%;background:'+pctColor(t.pct)+'"></span></div>' +
+        (t.note ? '<div class="note">'+esc(t.note)+'</div>' : '') +
+        '</div>';
+    }).join('');
+    document.getElementById('overviewNote').textContent = '* FCS includes Basketball-Only D1 programs.';
+  }
+
+  // ---------- people dashboard ----------
+  var peopleOpenState = {};
+
+  function personKey(name){
+    return (name || 'unassigned').toString().replace(/[^a-z0-9]+/gi,'-').toLowerCase() || 'unassigned';
+  }
+
+  function collectPeople(){
+    var map = {};
+    function add(name, entry){
+      if (!name || name === '—') name = 'Unassigned';
+      if (!map[name]) map[name] = {name:name, items:[], wins:0, total:0};
+      map[name].items.push(entry);
+      map[name].total++;
+      if (entry.status === 'WIN') map[name].wins++;
+    }
+    leagues.forEach(function(d){
+      if (d.kind === 'roster'){
+        // By Assignee respects the top customer filter (Current Customers / Targets / Both),
+        // whatever it was last set to when the By Assignee tab was opened.
+        d.teams.forEach(function(t){
+          if (!matchesFilter(t.status)) return;
+          add(t.assignee, {team:t.team, docId:d.id, context:d.leagueName, status:t.status, license:t.license, code:t.code});
+        });
+      } else if (d.kind === 'other'){
+        if (!matchesFilter('WIN')) return;
+        d.rows.forEach(function(r){
+          add(r.assignee, {team:r.customer, docId:'other', context:'Other / Standalone', status:'WIN', license:r.license, code:r.code});
+        });
+      }
+    });
+    return map;
+  }
+
+  function renderPeople(){
+    var map = collectPeople();
+    var names = Object.keys(map).filter(function(n){ return n !== 'Unassigned'; })
+      .sort(function(a,b){ return map[b].total - map[a].total; });
+    var hasUnassigned = !!map['Unassigned'];
+    document.getElementById('peopleSub').textContent = names.length + ' people' +
+      (hasUnassigned && map['Unassigned'].wins ? ' · ' + map['Unassigned'].wins + ' customers unassigned' : '');
+    updateUnassignedBadge();
+    // 100% on every bar is scaled to whoever has the MOST assigned (e.g. Brandon's 42) —
+    // Unassigned is never used to set that scale, even if its own count is larger.
+    var maxTotal = 0;
+    names.forEach(function(n){ if (map[n].total > maxTotal) maxTotal = map[n].total; });
+    if (!maxTotal) maxTotal = 1;
+    var container = document.getElementById('peopleAccordion');
+    var orderedNames = names.slice();
+    if (hasUnassigned) orderedNames.push('Unassigned');
+    var html = orderedNames.map(function(name){
+      var p = map[name];
+      var isUnassigned = name === 'Unassigned';
+      // Unassigned only ever shows/scales by its WIN count (actual current customers with
+      // no owner) — a TARGET with no assignee isn't a customer yet, so it shouldn't inflate this.
+      var displayCount = isUnassigned ? p.wins : p.total;
+      var barPct = (displayCount/maxTotal*100);
+      var isOpen = !!peopleOpenState[name];
+      var barColor = isUnassigned ? 'var(--warn)' : 'var(--accent)';
+      var nameStyle = '';
+      return '<div class="lg'+(isUnassigned?' is-unassigned':'')+'" data-open="'+isOpen+'" data-person="'+esc(name)+'">' +
+        '<div class="lg-head" role="button" tabindex="0" aria-expanded="'+isOpen+'">' +
+          '<span class="chev"></span>' +
+          '<span class="lg-name"'+nameStyle+'>'+esc(name)+'</span>' +
+          '<span class="lg-bar"><span style="width:'+barPct.toFixed(1)+'%;background:'+barColor+'"></span></span>' +
+          '<span class="lg-stat num">'+displayCount+'</span>' +
+        '</div>' +
+        '<div class="lg-body" id="personbody-'+personKey(name)+'"></div>' +
+      '</div>';
+    }).join('');
+    container.innerHTML = html || '<div class="empty-state">No assignments yet.</div>';
+    container.querySelectorAll('.lg-head').forEach(function(head){
+      var wrap = head.parentElement;
+      var name = wrap.getAttribute('data-person');
+      function toggle(){
+        var open = wrap.getAttribute('data-open') === 'true';
+        open = !open;
+        wrap.setAttribute('data-open', open);
+        head.setAttribute('aria-expanded', open);
+        peopleOpenState[name] = open;
+        if (open) buildPersonBody(name, map[name]);
+      }
+      head.addEventListener('click', toggle);
+      head.addEventListener('keydown', function(e){ if (e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(); } });
+    });
+    orderedNames.forEach(function(name){ if (peopleOpenState[name]) buildPersonBody(name, map[name]); });
+  }
+
+  function buildPersonBody(name, p){
+    var host = document.getElementById('personbody-'+personKey(name));
+    if (!host || !p) return;
+    var items = name === 'Unassigned' ? p.items.filter(function(it){ return it.status === 'WIN'; }) : p.items;
+    var rows = items.slice().sort(function(a,b){ return a.team.localeCompare(b.team); }).map(function(it){
+      return '<tr><td>'+esc(it.team)+'</td><td class="td-muted">'+esc(it.context)+'</td>' +
+        '<td><span class="'+licClass(it.license)+'">'+esc(it.license)+'</span></td>' +
+        iconsCellHtml(it.docId, it.team, true) + customerCodeCellHtml(it.docId, it.team, it.code, null, false) + '</tr>';
+    }).join('');
+    host.innerHTML = '<table><thead><tr><th>Team / Customer</th><th>League / Group</th><th>License</th><th>Links</th><th>Customer Code</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  }
+
+  function scorecardRowsForGroup(gk){
+    var arr = [];
+    leagues.forEach(function(d){ if (d.kind==='roster' && groupKeyFor(d) === gk) arr.push(d); });
+    arr.sort(function(a,b){ return a.order - b.order; });
+    return arr;
+  }
+
+  function renderScorecard(){
+    var body = document.getElementById('scoreBody');
+    var rows = [];
+    GROUP_ORDER.forEach(function(gk){
+      var arr = scorecardRowsForGroup(gk);
+      if (!arr.length) return;
+      var headerLabel = gk === 'pro' ? 'Pro Leagues' : (gk==='fbs' ? 'NCAA · FBS Conferences' : 'NCAA · FCS Conferences*');
+      rows.push('<tr class="group-row"><td colspan="5">'+esc(headerLabel)+'</td></tr>');
+      var gw=0, gt=0;
+      arr.forEach(function(d){
+        var s = computeStats(d);
+        gw += s.wins; gt += s.total;
+        rows.push('<tr><td><a href="#lg-'+d.id+'" data-scoreto="'+d.id+'">'+esc(d.leagueName)+'</a></td>' +
+          '<td class="num">'+s.wins+'</td><td class="num">'+s.total+'</td>' +
+          '<td class="num"><div class="pct-cell"><div class="meter"><span style="width:'+s.pct.toFixed(1)+'%;background:'+pctColor(s.pct)+'"></span></div>' +
+          '<span class="num" style="color:'+pctColor(s.pct)+';font-weight:700">'+fmtPct(s.pct)+'</span></div></td>' +
+          '<td class="num"><div class="pct-cell"><div class="meter"><span style="width:'+s.licPct.toFixed(1)+'%;background:'+pctColor(s.licPct)+'"></span></div>' +
+          '<span class="num" style="color:'+pctColor(s.licPct)+';font-weight:700">'+fmtPct(s.licPct)+'</span></div></td></tr>');
+      });
+      var gpct = gt ? gw/gt*100 : 0;
+      var glw = 0;
+      arr.forEach(function(d){ var s2 = computeStats(d); glw += s2.licensed; });
+      var glpct = gw ? glw/gw*100 : 0;
+      rows.push('<tr class="total-row"><td>'+esc(GROUP_LABELS[gk])+'</td><td class="num">'+gw+'</td><td class="num">'+gt+'</td><td class="num" style="color:'+pctColor(gpct)+'">'+fmtPct(gpct)+'</td><td class="num" style="color:'+pctColor(glpct)+'">'+fmtPct(glpct)+'</td></tr>');
+    });
+    body.innerHTML = rows.join('');
+    document.getElementById('scoreSkeleton').style.display = 'none';
+    document.getElementById('scoreTable').style.display = '';
+    body.querySelectorAll('[data-scoreto]').forEach(function(a){
+      a.addEventListener('click', function(e){
+        e.preventDefault();
+        openAndScroll(a.getAttribute('data-scoreto'));
+      });
+    });
+  }
+
+  var openState = {}; // id -> bool, persisted only in memory
+  var builtBodies = {}; // id -> bool (lazy build)
+
+  function openAndScroll(id){
+    var node = document.getElementById('lg-'+id);
+    if (!node) return;
+    openState[id] = true;
+    renderGroups();   // full re-render so the head gets its pencil too
+    node = document.getElementById('lg-'+id);
+    node.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+
+  function accIdForGroup(gk){
+    return {pro:'acc-pro', fbs:'acc-fbs', fcs:'acc-fcs'}[gk];
+  }
+
+  function renderGroups(){
+    GROUP_ORDER.forEach(function(gk){
+      var container = document.getElementById(accIdForGroup(gk));
+      var arr = scorecardRowsForGroup(gk);
+      var html = arr.map(function(d){
+        var s = computeStats(d);
+        var isOpen = !!openState[d.id];
+        return '<div class="lg" id="lg-'+d.id+'" data-open="'+isOpen+'" data-id="'+d.id+'">' +
+          '<div class="lg-head" role="button" tabindex="0" aria-expanded="'+isOpen+'">' +
+            '<span class="chev"></span>' +
+            '<span class="lg-name">'+esc(d.leagueName)+'</span>' +
+            (isOpen ? tableEditToggleHtml(d.id) : '') +
+            '<span class="lg-bar"><span style="width:'+s.pct.toFixed(1)+'%;background:'+pctColor(s.pct)+'"></span></span>' +
+            '<span class="lg-stat num">'+s.wins+' / '+s.total+' &middot; '+fmtPct(s.pct)+'</span>' +
+          '</div>' +
+          '<div class="lg-body" id="lgbody-'+d.id+'"></div>' +
+        '</div>';
+      }).join('');
+      container.innerHTML = html;
+      container.querySelectorAll('.lg-head').forEach(function(head){
+        var wrap = head.parentElement;
+        var id = wrap.getAttribute('data-id');
+        function toggle(){
+          var open = wrap.getAttribute('data-open') === 'true';
+          open = !open;
+          openState[id] = open;
+          renderGroups();
+        }
+        head.addEventListener('click', toggle);
+        head.addEventListener('keydown', function(e){ if (e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(); } });
+        var editBtn = head.querySelector('[data-edittable]');
+        if (editBtn){
+          editBtn.addEventListener('click', function(e){
+            e.stopPropagation();
+            var scope = editBtn.getAttribute('data-edittable');
+            tableEditUnlocked[scope] = !tableEditUnlocked[scope];
+            renderGroups();
+          });
+        }
+      });
+      // rebuild bodies that were already open (e.g. after a data refresh)
+      arr.forEach(function(d){ if (openState[d.id]) buildLeagueBody(d.id); });
+    });
+  }
+
+  function licenseOptions(selected){
+    var opts = ['Current','DC-ONE','Lapsed','No Record','—'];
+    return opts.map(function(o){ return '<option value="'+esc(o)+'"'+(o===selected?' selected':'')+'>'+esc(o)+'</option>'; }).join('');
+  }
+
+  function styleLicenseSelect(sel, license){
+    var c = licenseColor(license);
+    sel.style.background = c.bg;
+    sel.style.color = c.fg;
+    sel.style.borderColor = 'transparent';
+    sel.style.fontWeight = '700';
+  }
+
+  function buildLeagueBody(id){
+    var host = document.getElementById('lgbody-'+id);
+    if (!host) return;
+    var d = leagues.get(id);
+    if (!d) return;
+    var visibleRows = [];
+    d.teams.forEach(function(t, idx){ if (matchesFilter(t.status)) visibleRows.push({t:t, idx:idx}); });
+    var rowsHtml = visibleRows.length ? visibleRows.map(function(o){
+      var t = o.t, idx = o.idx;
+      var unlocked = !!tableEditUnlocked[id];
+      var statusCell = unlocked
+        ? '<td><label class="status-toggle'+(t.status==='WIN'?' on':'')+'" tabindex="0" role="switch" aria-checked="'+(t.status==='WIN')+'" data-role="status" data-idx="'+idx+'"><span class="track"></span><span class="toggle-label">'+statusLabel(t.status)+'</span></label></td>'
+        : '<td><span class="status-pill '+pillClass(t)+'">'+statusLabel(t.status)+'</span></td>';
+      var licenseCell = unlocked
+        ? '<td class="license-td"><select class="license-select" data-role="license" data-idx="'+idx+'">'+licenseOptions(t.license)+'</select></td>'
+        : plainLicenseHtml(t.license);
+      var assigneeCell = unlocked
+        ? '<td class="assignee-td"><input class="assignee-input" data-role="assignee" data-idx="'+idx+'" type="text" value="'+esc(t.assignee)+'" placeholder="Unassigned"></td>'
+        : plainAssigneeHtml(t.assignee);
+      return '<tr data-ridx="'+idx+'">' +
+        '<td>'+esc(t.team)+'</td>' +
+        statusCell + licenseCell + assigneeCell + contactCellHtml(t, idx, unlocked, 'role') +
+        iconsCellHtml(id, t.team, t.status==='WIN') +
+        customerCodeCellHtml(id, t.team, t.code, idx, unlocked) +
+      '</tr>';
+    }).join('') : '<tr><td colspan="7" class="empty-state">Nothing matches this filter.</td></tr>';
+    host.innerHTML = '<table><thead><tr><th>Team / School</th><th>Status</th><th>License</th><th>Assignee</th><th>Contact</th><th>Links</th><th>Customer Code</th></tr></thead><tbody>'+rowsHtml+'</tbody></table>';
+
+    // Attach listeners the same proven way the accordion headers do it: assign the HTML
+    // as one string to an already-attached container, then wire up listeners afterward.
+    host.querySelectorAll('[data-role="status"]').forEach(function(btn){
+      var idx = +btn.getAttribute('data-idx');
+      function flip(){
+        try{
+          var cur = leagues.get(id);
+          var newStatus = cur.teams[idx].status === 'WIN' ? 'TARGET' : 'WIN';
+          var newData = updateTeamField(cur, idx, 'status', newStatus);
+          leagues.set(id, newData);
+          saveLeague(id, newData, idx);
+        } catch(err){
+          showDebugError('status click handler threw: ' + ((err && err.message) || err));
+        }
+      }
+      btn.addEventListener('click', flip);
+      btn.addEventListener('keydown', function(e){ if (e.key==='Enter'||e.key===' '){ e.preventDefault(); flip(); } });
+    });
+    host.querySelectorAll('[data-role="license"]').forEach(function(sel){
+      var idx = +sel.getAttribute('data-idx');
+      styleLicenseSelect(sel, d.teams[idx].license);
+      sel.addEventListener('change', function(){
+        try{
+          var cur = leagues.get(id);
+          var newData = updateTeamField(cur, idx, 'license', sel.value);
+          leagues.set(id, newData);
+          styleLicenseSelect(sel, sel.value);
+          saveLeague(id, newData, idx);
+        } catch(err){
+          showDebugError('license change handler threw: ' + ((err && err.message) || err));
+        }
+      });
+    });
+    host.querySelectorAll('[data-role="assignee"]').forEach(function(inp){
+      var idx = +inp.getAttribute('data-idx');
+      inp.addEventListener('change', function(){
+        try{
+          var cur = leagues.get(id);
+          var newData = updateTeamField(cur, idx, 'assignee', inp.value.trim());
+          leagues.set(id, newData);
+          saveLeague(id, newData, idx);
+        } catch(err){
+          showDebugError('assignee change handler threw: ' + ((err && err.message) || err));
+        }
+      });
+    });
+    host.querySelectorAll('[data-role="contact"]').forEach(function(inp){
+      var idx = +inp.getAttribute('data-idx');
+      inp.addEventListener('change', function(){
+        var cur = leagues.get(id);
+        var newData = updateTeamField(cur, idx, 'contact', inp.value.trim());
+        leagues.set(id, newData);
+        saveLeague(id, newData, idx);
+      });
+    });
+    host.querySelectorAll('[data-role="code"]').forEach(function(inp){
+      var idx = +inp.getAttribute('data-idx');
+      inp.addEventListener('change', function(){
+        try{
+          var cur = leagues.get(id);
+          var newData = updateTeamField(cur, idx, 'code', inp.value.trim());
+          leagues.set(id, newData);
+          saveLeague(id, newData, idx);
+        } catch(err){
+          showDebugError('code change handler threw: ' + ((err && err.message) || err));
+        }
+      });
+    });
+  }
+
+  // The db capability returns frozen (read-only) documents — in-place mutation throws.
+  // Always build a new object/array instead of assigning into the existing one.
+  function updateTeamField(doc, idx, field, value){
+    var newTeams = doc.teams.map(function(team, i){
+      if (i !== idx) return team;
+      var copy = {};
+      for (var k in team) copy[k] = team[k];
+      copy[field] = value;
+      return copy;
+    });
+    var newDoc = {};
+    for (var k2 in doc) newDoc[k2] = doc[k2];
+    newDoc.teams = newTeams;
+    return newDoc;
+  }
+
+  function updateRowField(doc, idx, field, value){
+    var newRows = doc.rows.map(function(row, i){
+      if (i !== idx) return row;
+      var copy = {};
+      for (var k in row) copy[k] = row[k];
+      copy[field] = value;
+      return copy;
+    });
+    var newDoc = {};
+    for (var k2 in doc) newDoc[k2] = doc[k2];
+    newDoc.rows = newRows;
+    return newDoc;
+  }
+
+  function flashRow(id, idx){
+    var host = document.getElementById('lgbody-'+id);
+    if (!host) return;
+    var row = host.querySelector('tbody tr[data-ridx="'+idx+'"]');
+    if (!row) return;
+    row.classList.remove('row-flash');
+    void row.offsetWidth;
+    row.classList.add('row-flash');
+  }
+
+  function saveLeague(id, data, idx){
+    // 1. Always show the change immediately — this must never depend on the save succeeding.
+    renderOverview();
+    renderPeople();
+    renderScorecard();
+    var wasOpen = openState[id];
+    renderGroups();
+    if (wasOpen) buildLeagueBody(id);
+    if (typeof idx === 'number') flashRow(id, idx);
+    // 2. Persist, defensively — any failure here (sync or async) is caught and surfaced, never silent.
+    persistDoc('leagues', id, {teams: data.teams});
+  }
+
+  // We don't have verified documentation for this runtime's exact db write API, and the
+  // documented-looking call (db.doc(path).update(...)) is not actually persisting. Rather
+  // than guess once more and fail silently again, try several plausible call shapes in
+  // sequence, log which ones exist / throw / resolve, and surface the full trace on screen
+  // so we get hard evidence instead of another blind guess.
+  // Saves go to the shared portal database. Each changed row is found by comparing with the
+  // last copy the server confirmed, and only the changed fields are sent.
+  var SAVE_FIELDS = ['status','license','assignee','code','contact'];
+  var serverRows = {}; // group id -> array of {vid, fields...} as last saved
+  function snapshot(id){
+    var d = leagues.get(id); if (!d) return;
+    var list = d.teams || d.rows || [];
+    serverRows[id] = list.map(function(r){ var o = {vid:r.vid}; SAVE_FIELDS.forEach(function(f){ o[f] = r[f] == null ? '' : String(r[f]); }); return o; });
+  }
+  function persistDoc(collection, id, patch){
+    if (!canWrite){ showDebugError('This is the built-in starting data, not the shared database yet. Load it into the portal first (button at the top).'); return; }
+    var list = patch.teams || patch.rows || [], old = serverRows[id] || [];
+    list.forEach(function(r, i){
+      var o = old[i] || {}, body = {}, any = false;
+      SAVE_FIELDS.forEach(function(f){ var v = r[f] == null ? '' : String(r[f]); if (v !== (o[f] || '')){ body[f] = v; any = true; } });
+      if (!any || !r.vid) return;
+      fetch('/api/venues/' + encodeURIComponent(r.vid), {method:'PATCH', headers:{'content-type':'application/json'}, body: JSON.stringify(body)})
+        .then(function(res){ if (!res.ok) throw new Error('HTTP ' + res.status); SAVE_FIELDS.forEach(function(f){ if (f in body) o[f] = body[f]; }); setSavedLine(Date.now()); })
+        .catch(function(err){ showDebugError('Couldn\'t save ' + (r.team || r.customer) + ': ' + err.message + '. Reload and try again.'); });
+    });
+  }
+
+  function showDebugError(msgOrErr){
+    var el = document.getElementById('debugBanner');
+    if (!el) return;
+    var msg = typeof msgOrErr === 'string' ? msgOrErr : ((msgOrErr && (msgOrErr.message || msgOrErr.code)) || String(msgOrErr));
+    el.textContent = 'Save problem: ' + msg + ' Screenshot this and send it to Brandon.';
+    el.hidden = false;
+  }
+
+  var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+  var toastTimer = null;
+  function showToast(title, foot){
+    var t = document.getElementById('toast');
+    t.innerHTML = '<h3>'+CHECK_SVG+esc(title)+'</h3>' + (foot ? '<div class="toast-foot">'+esc(foot)+'</div>' : '');
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.hidden = true; }, 4000);
+  }
+
+  function setSavedLine(ts){
+    var el = document.getElementById('saveWhen');
+    if (!ts){ el.textContent = 'Not saved yet'; return; }
+    var d = new Date(ts), now = new Date();
+    var time = d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+    el.textContent = 'Saved ' + (d.toDateString() === now.toDateString() ? time : d.toLocaleDateString([], {month:'short', day:'numeric'}) + ', ' + time);
+  }
+
+  function updateUnassignedBadge(){
+    var n = 0;
+    leagues.forEach(function(d){
+      var list = d.kind === 'roster' ? d.teams : (d.kind === 'other' ? d.rows : null);
+      if (!list) return;
+      list.forEach(function(r){
+        var a = (r.assignee || '').trim();
+        var isWin = d.kind === 'other' || r.status === 'WIN';
+        if (isWin && (!a || a === '\u2014' || a.toLowerCase() === 'unassigned')) n++;
+      });
+    });
+    var b = document.getElementById('unassignedBadge');
+    b.textContent = n; b.hidden = !n;
+  }
+
+  function renderOther(){
+    var d = leagues.get('other');
+    if (!d) return;
+    var editHost = document.getElementById('otherEditHost');
+    if (editHost){
+      editHost.innerHTML = tableEditToggleHtml('other');
+      var editBtn = editHost.querySelector('[data-edittable]');
+      if (editBtn){
+        editBtn.addEventListener('click', function(){
+          tableEditUnlocked['other'] = !tableEditUnlocked['other'];
+          renderOther();
+        });
+      }
+    }
+    var body = document.getElementById('otherBody');
+    var visible = [];
+    d.rows.forEach(function(r, idx){ if (matchesFilter('WIN')) visible.push({r:r, idx:idx}); });
+    body.innerHTML = visible.length ? visible.map(function(o){
+      var r = o.r, idx = o.idx;
+      var unlocked = !!tableEditUnlocked['other'];
+      var licenseCell = unlocked
+        ? '<td class="license-td"><select class="license-select" data-idx="'+idx+'" data-field="license">'+licenseOptions(r.license)+'</select></td>'
+        : plainLicenseHtml(r.license);
+      var assigneeCell = unlocked
+        ? '<td class="assignee-td"><input class="assignee-input" data-idx="'+idx+'" data-field="assignee" value="'+esc(r.assignee)+'" placeholder="Unassigned"></td>'
+        : plainAssigneeHtml(r.assignee);
+      return '<tr data-ridx="'+idx+'"><td>'+esc(r.customer)+'</td>' +
+        '<td><span class="status-pill win">Customer</span></td>' +
+        '<td class="td-muted">'+esc(r.type)+'</td>' +
+        licenseCell + assigneeCell + contactCellHtml(r, idx, unlocked, 'field') +
+        iconsCellHtml('other', r.customer, true) + customerCodeCellHtml('other', r.customer, r.code, idx, unlocked) +
+        '</tr>';
+    }).join('') : '<tr><td colspan="8" class="empty-state">Nothing matches this filter.</td></tr>';
+    document.getElementById('otherTable').style.display = '';
+    body.querySelectorAll('input,select').forEach(function(inp){
+      if (inp.tagName === 'SELECT') styleLicenseSelect(inp, inp.value);
+      inp.addEventListener('change', function(){
+        try{
+          var cur = leagues.get('other');
+          var idx = +inp.getAttribute('data-idx');
+          var newData = updateRowField(cur, idx, inp.getAttribute('data-field'), inp.value.trim());
+          leagues.set('other', newData);
+          if (inp.tagName === 'SELECT') styleLicenseSelect(inp, inp.value);
+          renderPeople();
+          persistDoc('leagues', 'other', {rows: newData.rows});
+        } catch(err){
+          showDebugError('other-row change handler threw: ' + ((err && err.message) || err));
+        }
+      });
+    });
+  }
+
+  function renderExcluded(){
+    var d = leagues.get('excluded');
+    if (!d) return;
+    var editHost = document.getElementById('excludedEditHost');
+    if (editHost){
+      editHost.innerHTML = tableEditToggleHtml('excluded');
+      var editBtn = editHost.querySelector('[data-edittable]');
+      if (editBtn){
+        editBtn.addEventListener('click', function(){
+          tableEditUnlocked['excluded'] = !tableEditUnlocked['excluded'];
+          renderExcluded();
+        });
+      }
+    }
+    var body = document.getElementById('excludedBody');
+    // Excluded customers are neither current customers nor targets, so this table
+    // is intentionally left unaffected by the customer filter.
+    body.innerHTML = d.rows.map(function(r, idx){
+      var unlocked = !!tableEditUnlocked['excluded'];
+      var licenseCell = unlocked
+        ? '<td class="license-td"><select class="license-select" data-idx="'+idx+'" data-field="license">'+licenseOptions(r.license)+'</select></td>'
+        : plainLicenseHtml(r.license);
+      var assigneeCell = unlocked
+        ? '<td class="assignee-td"><input class="assignee-input" data-idx="'+idx+'" data-field="assignee" value="'+esc(r.assignee)+'" placeholder="Unassigned"></td>'
+        : plainAssigneeHtml(r.assignee);
+      return '<tr data-ridx="'+idx+'"><td>'+esc(r.customer)+'</td>' +
+        licenseCell + assigneeCell +
+        '<td class="why">'+esc(r.why)+'</td>' + customerCodeCellHtml('excluded', r.customer, r.code, idx, unlocked) +
+        '</tr>';
+    }).join('');
+    document.getElementById('excludedTable').style.display = '';
+    body.querySelectorAll('input,select').forEach(function(inp){
+      if (inp.tagName === 'SELECT') styleLicenseSelect(inp, inp.value);
+      inp.addEventListener('change', function(){
+        try{
+          var cur = leagues.get('excluded');
+          var idx = +inp.getAttribute('data-idx');
+          var newData = updateRowField(cur, idx, inp.getAttribute('data-field'), inp.value.trim());
+          leagues.set('excluded', newData);
+          if (inp.tagName === 'SELECT') styleLicenseSelect(inp, inp.value);
+          persistDoc('leagues', 'excluded', {rows: newData.rows});
+        } catch(err){
+          showDebugError('excluded-row change handler threw: ' + ((err && err.message) || err));
+        }
+      });
+    });
+  }
+
+  function findFromHash(){
+    var m = location.hash.match(/^#find=(.+)$/); if (!m) return;
+    var q = decodeURIComponent(m[1]);
+    setTimeout(function(){
+      searchMatches = collectSearchMatches(q.toLowerCase());
+      var i = searchMatches.findIndex(function(x){ return x.name.toLowerCase() === q.toLowerCase(); });
+      if (i >= 0) selectMatch(i);
+    }, 200);
+  }
+  window.addEventListener('hashchange', findFromHash);
+  // ---------- search (spotlight-style) ----------
+  var searchTimer = null;
+  var searchMatches = [];
+  var searchActiveIdx = -1;
+  var searchInputEl = document.getElementById('searchInput');
+  var spotlightEl = document.getElementById('spotlight');
+  var searchWrapEl = document.getElementById('searchWrap');
+  var searchClearEl = document.getElementById('searchClear');
+
+  function updateClearVisibility(){
+    searchWrapEl.classList.toggle('has-value', !!searchInputEl.value);
+  }
+
+  function clearSearch(){
+    searchInputEl.value = '';
+    searchMatches = [];
+    searchActiveIdx = -1;
+    updateClearVisibility();
+    closeSpotlight();
+  }
+
+  searchInputEl.addEventListener('input', function(e){
+    updateClearVisibility();
+    clearTimeout(searchTimer);
+    var q = e.target.value.trim().toLowerCase();
+    searchTimer = setTimeout(function(){ runSearch(q); }, 120);
+  });
+  searchInputEl.addEventListener('keydown', function(e){
+    if (e.key === 'Escape'){ e.preventDefault(); clearSearch(); return; }
+    if (!spotlightEl.classList.contains('show') || !searchMatches.length) return;
+    if (e.key === 'ArrowDown'){ e.preventDefault(); setActive(searchActiveIdx + 1); }
+    else if (e.key === 'ArrowUp'){ e.preventDefault(); setActive(searchActiveIdx - 1); }
+    else if (e.key === 'Enter'){ e.preventDefault(); selectMatch(searchActiveIdx); }
+  });
+  searchInputEl.addEventListener('focus', function(){
+    if (searchMatches.length) openSpotlight();
+  });
+  searchInputEl.addEventListener('blur', function(){
+    // Delay so a click (mousedown) on a result can fire and select it before we hide the panel.
+    setTimeout(function(){ closeSpotlight(); }, 150);
+  });
+  searchClearEl.addEventListener('mousedown', function(e){ e.preventDefault(); });
+  searchClearEl.addEventListener('click', function(){ clearSearch(); searchInputEl.focus(); });
+
+  function openSpotlight(){ spotlightEl.classList.add('show'); }
+  function closeSpotlight(){ spotlightEl.classList.remove('show'); }
+  function clearHits(){ document.querySelectorAll('.hit').forEach(function(el){ el.classList.remove('hit'); }); }
+
+  // Resolves the same code a row would display: its own stored override, falling back to the
+  // verified Confluence-sourced lookup — matches customerCodeCellHtml's fallback exactly.
+  function codeFor(docId, name, codeValue){
+    return (codeValue !== undefined && codeValue !== null && codeValue !== '') ? codeValue : (CUSTOMER_CODES[docId + '::' + name] || '');
+  }
+
+  function collectSearchMatches(q){
+    // Search respects the same top customer filter as every other tool. Excluded customers
+    // are neither a current customer nor a target, so — same as the Excluded table — they
+    // stay searchable regardless of the filter. Matching (and the result row) also covers the
+    // Customer Code, so typing a code finds the customer it belongs to.
+    var matches = [];
+    leagues.forEach(function(d, id){
+      if (d.kind === 'roster'){
+        // Conferences (NCAA) are shown as "NCAA (MAC)" etc. so it's clear it's a conference,
+        // not a pro league — pro leagues (groupName 'Pro Leagues') keep their plain name.
+        var context = d.groupName === 'NCAA' ? ('NCAA (' + d.leagueName + ')') : d.leagueName;
+        d.teams.forEach(function(t, idx){
+          if (!matchesFilter(t.status)) return;
+          var code = codeFor(id, t.team, t.code);
+          if (t.team.toLowerCase().indexOf(q) !== -1 || (t.assignee||'').toLowerCase().indexOf(q) !== -1 || code.toLowerCase().indexOf(q) !== -1){
+            matches.push({kind:'league', id:id, idx:idx, name:t.team, context:context, status:t.status, assignee:t.assignee, code:code});
+          }
+        });
+      } else if (d.kind === 'other'){
+        if (!matchesFilter('WIN')) return;
+        d.rows.forEach(function(r, idx){
+          var code = codeFor('other', r.customer, r.code);
+          if (r.customer.toLowerCase().indexOf(q) !== -1 || (r.assignee||'').toLowerCase().indexOf(q) !== -1 || code.toLowerCase().indexOf(q) !== -1){
+            matches.push({kind:'other', idx:idx, name:r.customer, context:'Other / Standalone', status:'WIN', assignee:r.assignee, code:code});
+          }
+        });
+      } else if (d.kind === 'excluded'){
+        d.rows.forEach(function(r, idx){
+          var code = codeFor('excluded', r.customer, r.code);
+          if (r.customer.toLowerCase().indexOf(q) !== -1 || (r.assignee||'').toLowerCase().indexOf(q) !== -1 || code.toLowerCase().indexOf(q) !== -1){
+            matches.push({kind:'excluded', idx:idx, name:r.customer, context:'Excluded', status:null, assignee:r.assignee, code:code});
+          }
+        });
+      }
+    });
+    return matches;
+  }
+
+  function whoLabel(assignee){
+    if (!assignee || assignee === '\u2014' || assignee === 'Unassigned') return 'Unassigned';
+    return assignee;
+  }
+
+  function renderSpotlight(query){
+    if (!searchMatches.length){
+      spotlightEl.innerHTML = '<div class="spotlight-empty">No matches for \u201c'+esc(query)+'\u201d</div>';
+      openSpotlight();
+      return;
+    }
+    var hint = '<div class="spotlight-hint">'+searchMatches.length+' match'+(searchMatches.length===1?'':'es')+' \u2014 \u2191\u2193 to move, Enter to jump</div>';
+    spotlightEl.innerHTML = hint + searchMatches.map(function(m, i){
+      var pill = m.status ? '<span class="status-pill '+(m.status==='WIN'?'win':'target')+'">'+statusLabel(m.status)+'</span>' : '';
+      var code = m.code ? '<span class="si-code">'+esc(m.code)+'</span>' : '';
+      return '<div class="spotlight-item'+(i===searchActiveIdx?' active':'')+'" data-idx="'+i+'">' +
+        '<span class="si-name">'+esc(m.name)+'</span>' +
+        pill +
+        '<span class="si-context">'+esc(m.context)+'</span>' +
+        '<span class="si-who">'+esc(whoLabel(m.assignee))+'</span>' +
+        code +
+      '</div>';
+    }).join('');
+    spotlightEl.querySelectorAll('.spotlight-item').forEach(function(el){
+      el.addEventListener('mousedown', function(e){ e.preventDefault(); selectMatch(+el.getAttribute('data-idx')); });
+      el.addEventListener('mouseenter', function(){ setActive(+el.getAttribute('data-idx'), true); });
+    });
+    openSpotlight();
+  }
+
+  function setActive(idx, skipScroll){
+    if (!searchMatches.length) return;
+    idx = ((idx % searchMatches.length) + searchMatches.length) % searchMatches.length;
+    searchActiveIdx = idx;
+    spotlightEl.querySelectorAll('.spotlight-item').forEach(function(el){
+      el.classList.toggle('active', +el.getAttribute('data-idx') === idx);
+    });
+    if (!skipScroll){
+      var el = spotlightEl.querySelector('.spotlight-item[data-idx="'+idx+'"]');
+      if (el) el.scrollIntoView({block:'nearest'});
+    }
+  }
+
+  function flashRowEl(el){
+    if (!el) return;
+    clearHits();
+    el.classList.add('hit');
+    el.scrollIntoView({block:'center'});
+    setTimeout(function(){ el.classList.remove('hit'); }, 1800);
+  }
+
+  function selectMatch(idx){
+    var m = searchMatches[idx];
+    if (!m) return;
+    closeSpotlight();
+    if (activeView !== 'customers') setView('customers');
+    if (m.kind === 'league'){
+      openAndScroll(m.id);
+      var host = document.getElementById('lgbody-'+m.id);
+      if (host) flashRowEl(host.querySelector('tr[data-ridx="'+m.idx+'"]'));
+    } else if (m.kind === 'other'){
+      flashRowEl(document.querySelector('#otherBody tr[data-ridx="'+m.idx+'"]'));
+    } else if (m.kind === 'excluded'){
+      flashRowEl(document.querySelector('#excludedBody tr[data-ridx="'+m.idx+'"]'));
+    }
+  }
+
+  function runSearch(q){
+    if (!q){ searchMatches = []; searchActiveIdx = -1; closeSpotlight(); return; }
+    searchMatches = collectSearchMatches(q);
+    searchActiveIdx = searchMatches.length ? 0 : -1;
+    renderSpotlight(q);
+  }
+
+  // ---------- db wiring ----------
+  // Saved browser copies predate the embedded data: start from the new rosters and carry over
+  // each saved row's edits (status, license, assignee, code) by team/customer name. Rows that
+  // no longer exist (e.g. a school that changed conference) drop out; new rows come in.
+  function mergeSaved(embedded, saved){
+    var out = {};
+    Object.keys(embedded).forEach(function(id){
+      var e = embedded[id], s = saved[id];
+      var copy = {}; for (var k in e) copy[k] = e[k];
+      var listKey = e.kind === 'roster' ? 'teams' : 'rows';
+      var nameKey = e.kind === 'roster' ? 'team' : 'customer';
+      var byName = {};
+      if (s && s[listKey]) s[listKey].forEach(function(r){ byName[r[nameKey]] = r; });
+      copy[listKey] = e[listKey].map(function(r){
+        var old = byName[r[nameKey]];
+        if (!old) return r;
+        var m = {}; for (var k2 in r) m[k2] = r[k2];
+        ['status','license','assignee','code'].forEach(function(f){ if (old[f] !== undefined) m[f] = old[f]; });
+        return m;
+      });
+      out[id] = copy;
+    });
+    DATA_FIXES.forEach(function(f){
+      var d = out[f.id]; if (!d) return;
+      var list = d.kind === 'roster' ? d.teams : d.rows, key = d.kind === 'roster' ? 'team' : 'customer';
+      d[d.kind === 'roster' ? 'teams' : 'rows'] = list.map(function(r){
+        if (r[key] !== f.name) return r;
+        var c = {}; for (var k in r) c[k] = r[k]; c[f.field] = f.value; return c;
+      });
+    });
+    return out;
+  }
+
+  // Load the shared database. If it's empty, show the built-in starting data and (for admins) a button to load it.
+  function bootFromServer(){
+    fetch('/api/venues', {cache:'no-store'}).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function(d){
+      if (!d.count){ canWrite = false; boot(); offerImport(d.admin); return; }
+      leagues.clear();
+      Object.keys(d.leagues).forEach(function(id){ leagues.set(id, Object.assign({id:id}, d.leagues[id])); snapshot(id); });
+      canWrite = true; setSavedLine(null);
+      document.getElementById('saveWhen').textContent = 'Shared database · ' + d.count + ' rows';
+      renderAll();
+    }).catch(function(err){ canWrite = false; boot(); showDebugError('Couldn\'t reach the portal database (' + err.message + '). Showing the built-in data; edits won\'t save.'); });
+  }
+  function startingData(){
+    var out = {};
+    Object.keys(EMBEDDED_LEAGUES).forEach(function(id){
+      var g = EMBEDDED_LEAGUES[id], copy = {}; for (var k in g) copy[k] = g[k];
+      var key = g.kind === 'roster' ? 'teams' : 'rows', nk = g.kind === 'roster' ? 'team' : 'customer';
+      copy[key] = g[key].map(function(r){
+        var c = {}; for (var k2 in r) c[k2] = r[k2];
+        var lk = id + '::' + r[nk];
+        if (!c.code && CUSTOMER_CODES[lk]) c.code = CUSTOMER_CODES[lk];
+        if (FOLDER_LINKS[lk]) c.folder = FOLDER_LINKS[lk];
+        if (JIRA_LINKS[lk]) c.jira = JIRA_LINKS[lk];
+        if (DRAWING_LINKS[lk]) c.drawing = DRAWING_LINKS[lk];
+        return c;
+      });
+      out[id] = copy;
+    });
+    DATA_FIXES.forEach(function(f){ (out[f.id].teams || out[f.id].rows).forEach(function(r){ if ((r.team || r.customer) === f.name) r[f.field] = f.value; }); });
+    return out;
+  }
+  function offerImport(isAdmin){
+    var el = document.getElementById('debugBanner');
+    el.hidden = false;
+    el.innerHTML = isAdmin
+      ? 'The shared database is empty. This is the built-in starting data (version ' + APP_VERSION + '). <button type="button" class="draft-btn" id="importBtn" style="margin-left:8px">Load it into the portal</button>'
+      : 'The shared database hasn\'t been set up yet. Ask a portal admin to open this page and load the starting data. Edits won\'t save until then.';
+    var b = document.getElementById('importBtn');
+    if (b) b.onclick = function(){
+      b.disabled = true; b.textContent = 'Loading…';
+      fetch('/api/venues/import', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({leagues: startingData()})})
+        .then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || r.status); return j; }); })
+        .then(function(j){ el.hidden = true; showToast('Loaded ' + j.rows + ' customers and targets', 'Edits now save for the whole team.'); bootFromServer(); })
+        .catch(function(err){ b.disabled = false; b.textContent = 'Load it into the portal'; showDebugError('Load failed: ' + err.message); });
+    };
+  }
+  // theme follows the portal setting
+  fetch('/api/me').then(function(r){ return r.ok ? r.json() : null; }).then(function(u){
+    if (u && (u.theme === 'dark' || u.theme === 'light')){ document.documentElement.setAttribute('data-theme', u.theme); renderThemeSwitch(); }
+  }).catch(function(){});
+
+  function boot(){
+    var loaded = null;
+    var savedAt = null, parsed = null;
+    loaded = null;
+    var source = typeof startingData === 'function' ? startingData() : EMBEDDED_LEAGUES;
+    if (loaded && parsed.dataVersion !== DATA_VERSION) source = mergeSaved(EMBEDDED_LEAGUES, loaded);
+    leagues.clear();
+    Object.keys(source).forEach(function(id){ leagues.set(id, Object.assign({id:id}, source[id])); });
+    setSavedLine(loaded ? savedAt : null);
+    renderAll();
+  }
+
+  // ---------- export: standalone HTML snapshot anyone can open, no Claude needed ----------
+  function currentDataForExport(){
+    var obj = {};
+    leagues.forEach(function(v, k){
+      var copy = {};
+      for (var key in v){ if (key !== 'id') copy[key] = v[key]; }
+      obj[k] = copy;
+    });
+    return obj;
+  }
+
+  // This is the LIVE export handler: the artifact viewer never grants a page plain download
+  // access, so this must go through the `downloads` capability, not a Blob/anchor click.
+  function exportStandalone(){
+    var html2 = buildStandaloneHtml();
+    var blob2 = new Blob([html2], {type:'text/html'});
+    var url2 = URL.createObjectURL(blob2);
+    var a2 = document.createElement('a');
+    a2.href = url2;
+    a2.download = 'dreamcatcher-tracker-' + new Date().toISOString().slice(0,10) + '.html';
+    document.body.appendChild(a2);
+    a2.click();
+    a2.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url2); }, 1000);
+    showToast('Exported', a2.download);
+  }
+
+  document.getElementById('exportBtn').addEventListener('click', exportStandalone);
+
+  // Reset: two-click confirm, throws away edits saved in this browser.
+  var resetBtn = document.getElementById('resetBtn');
+  var resetTimer = null;
+  function disarmReset(){ resetBtn.classList.remove('confirm-armed'); resetBtn.querySelector('span').textContent = 'Reset'; clearTimeout(resetTimer); }
+  resetBtn.addEventListener('click', function(){
+    if (!resetBtn.classList.contains('confirm-armed')){
+      resetBtn.classList.add('confirm-armed');
+      resetBtn.querySelector('span').textContent = 'Click again to reset';
+      resetTimer = setTimeout(disarmReset, 3000);
+      return;
+    }
+    disarmReset();
+    try{ localStorage.removeItem(LS_KEY); } catch(e){}
+    boot();
+    showToast('Reset', 'Back to the data this file shipped with.');
+  });
+  resetBtn.addEventListener('blur', disarmReset);
+
+  function setView(v){
+    activeView = v;
+    applyView();
+    renderAll();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('#rail .rail-item').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      setView(btn.getAttribute('data-view'));
+      if (searchInputEl.value.trim()) runSearch(searchInputEl.value.trim().toLowerCase());
+    });
+  });
+
+  document.querySelectorAll('#filterToggle button').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      customerFilter = btn.getAttribute('data-filter');
+      document.querySelectorAll('#filterToggle button').forEach(function(b){ b.classList.toggle('active', b === btn); });
+      renderAll();
+      if (searchInputEl.value.trim()) runSearch(searchInputEl.value.trim().toLowerCase());
+    });
+  });
+
+  function buildStandaloneHtml(){
+    var html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    html = html.replace(/(<html[^>]*?) data-theme="(light|dark)"/, '$1');
+    var dataJson = JSON.stringify(currentDataForExport()).replace(/</g, '\\u003c');
+    html = html.replace(/var EMBEDDED_LEAGUES = .*?;\n/, function(){ return 'var EMBEDDED_LEAGUES = ' + dataJson + ';\n'; });
+    return html;
+  }
+
+
+  if (document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', bootFromServer);
+  } else {
+    bootFromServer();
+  }
+})();
+
+</script>
+</body>
+</html>
