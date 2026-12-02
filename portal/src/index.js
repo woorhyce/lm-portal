@@ -140,7 +140,7 @@ export default {
         downloads: t.downloads ? JSON.parse(t.downloads) : null,
         owner_name: t.owner ? (names[t.owner] || t.owner.split("@")[0]) : null,
         open_requests: open[t.slug] || 0,
-        url: t.url || (t.local_only ? `/local/${t.slug}.html` : env.TOOL_URL.replace("{slug}", t.slug)),
+        url: t.url || (t.slug === "venues" ? "/venues/" : t.local_only ? `/local/${t.slug}.html` : env.TOOL_URL.replace("{slug}", t.slug)),
       }));
       return json({ tools });
     }
@@ -469,6 +469,87 @@ export default {
       if (url.pathname === "/api/kit/log" && request.method === "GET") {
         const { results } = await env.DB.prepare("SELECT l.at, l.via, l.email, f.name, f.version FROM kit_log l LEFT JOIN kit_files f ON f.id = l.file_id ORDER BY l.at DESC LIMIT 200").all();
         return json({ log: results });
+      }
+      return json({ error: "Not found" }, 404);
+    }
+
+    // ---------- Venue Tracker: customers and targets (tables made on first use) ----------
+    if (url.pathname.startsWith("/api/venues")) {
+      const VF = ["status", "license", "assignee", "code", "contact", "contact_email", "contact_phone", "notes", "type", "why", "folder", "jira", "drawing"];
+      await env.DB.batch([
+        env.DB.prepare("CREATE TABLE IF NOT EXISTS venue_groups (id TEXT PRIMARY KEY, group_name TEXT, kind TEXT, league_name TEXT, ord INTEGER, subdivider TEXT)"),
+        env.DB.prepare("CREATE TABLE IF NOT EXISTS venues (vid TEXT PRIMARY KEY, grp TEXT NOT NULL, idx INTEGER, name TEXT NOT NULL, status TEXT, license TEXT, assignee TEXT, code TEXT, contact TEXT, contact_email TEXT, contact_phone TEXT, notes TEXT, type TEXT, why TEXT, folder TEXT, jira TEXT, drawing TEXT, updated TEXT, updated_by TEXT)"),
+      ]);
+      const me = await env.DB.prepare("SELECT role, name FROM users WHERE email = ?1").bind(email).first();
+      // whole database, shaped like the tracker's leagues object
+      if (url.pathname === "/api/venues" && request.method === "GET") {
+        const groups = (await env.DB.prepare("SELECT * FROM venue_groups").all()).results;
+        const rows = (await env.DB.prepare("SELECT * FROM venues ORDER BY grp, idx").all()).results;
+        const leagues = {};
+        for (const g of groups) leagues[g.id] = g.kind === "roster"
+          ? { groupName: g.group_name, kind: g.kind, leagueName: g.league_name, order: g.ord, subdivider: g.subdivider, teams: [] }
+          : { groupName: g.group_name, kind: g.kind, order: g.ord, rows: [] };
+        for (const r of rows) {
+          const g = leagues[r.grp]; if (!g) continue;
+          const o = { vid: r.vid };
+          for (const f of VF) if (r[f] != null && r[f] !== "") o[f] = r[f];
+          if (g.kind === "roster") { o.team = r.name; g.teams.push(o); } else { o.customer = r.name; g.rows.push(o); }
+        }
+        return json({ leagues, count: rows.length, admin: !!(me && me.role === "admin") });
+      }
+      // quick lookup for the home page search
+      if (url.pathname === "/api/venues/search" && request.method === "GET") {
+        const q = String(url.searchParams.get("q") || "").trim().toLowerCase();
+        if (q.length < 2) return json({ results: [] });
+        const like = "%" + q.replace(/[%_]/g, "") + "%";
+        const { results } = await env.DB.prepare(
+          `SELECT v.*, g.league_name, g.group_name, g.kind FROM venues v LEFT JOIN venue_groups g ON g.id = v.grp
+           WHERE lower(v.name) LIKE ?1 OR lower(coalesce(v.code,'')) LIKE ?1 OR lower(coalesce(v.assignee,'')) LIKE ?1 OR lower(coalesce(v.contact,'')) LIKE ?1
+           ORDER BY (lower(v.name) LIKE ?2) DESC, (v.status = 'WIN' OR g.kind = 'other') DESC, v.name LIMIT 40`
+        ).bind(like, q.replace(/[%_]/g, "") + "%").all();
+        // the same team can sit in two conferences (e.g. FBS + basketball): show it once
+        const seen = new Set(), out = [];
+        for (const r of results) {
+          const k = r.name.toLowerCase(); if (seen.has(k)) { const o = out.find((x) => x.name.toLowerCase() === k); if (o && r.league_name) o.also.push(r.league_name); continue; }
+          seen.add(k);
+          out.push({ vid: r.vid, name: r.name, status: r.kind === "roster" ? r.status : r.kind === "other" ? "WIN" : "EXCLUDED",
+            league: r.kind === "roster" ? (r.group_name === "NCAA" ? "NCAA · " + r.league_name : r.league_name) : r.kind === "other" ? "Other / Standalone" : "Excluded",
+            also: [], license: r.license, assignee: r.assignee, code: r.code, contact: r.contact, contact_email: r.contact_email, contact_phone: r.contact_phone,
+            notes: r.notes, folder: r.folder, jira: r.jira, drawing: r.drawing });
+        }
+        return json({ results: out.slice(0, 12) });
+      }
+      // edit one customer's fields
+      const vm = url.pathname.match(/^\/api\/venues\/([a-z0-9-]{3,40})$/);
+      if (vm && request.method === "PATCH") {
+        const b = await request.json().catch(() => ({}));
+        const sets = [], vals = [];
+        for (const f of VF) if (f in b) { sets.push(`${f} = ?${vals.length + 1}`); vals.push(String(b[f] ?? "").trim().slice(0, 500)); }
+        if (!sets.length) return json({ error: "Nothing to update" }, 400);
+        vals.push(email, vm[1]);
+        const r = await env.DB.prepare(`UPDATE venues SET ${sets.join(", ")}, updated = datetime('now'), updated_by = ?${vals.length - 1} WHERE vid = ?${vals.length}`).bind(...vals).run();
+        return json({ ok: true, changed: r.meta ? r.meta.changes : undefined });
+      }
+      // one-time load of the tracker's starting data (admin only, only into an empty database)
+      if (url.pathname === "/api/venues/import" && request.method === "POST") {
+        if (!(me && me.role === "admin")) return json({ error: "Only an admin can load the starting data" }, 403);
+        const have = await env.DB.prepare("SELECT COUNT(*) AS n FROM venues").first();
+        if (have && have.n > 0) return json({ error: "The database already has customers in it" }, 409);
+        const b = await request.json().catch(() => ({}));
+        const leagues = b.leagues || {};
+        const stmts = [];
+        for (const [id, g] of Object.entries(leagues)) {
+          stmts.push(env.DB.prepare("INSERT OR REPLACE INTO venue_groups (id, group_name, kind, league_name, ord, subdivider) VALUES (?1,?2,?3,?4,?5,?6)")
+            .bind(id, g.groupName || "", g.kind || "", g.leagueName || null, g.order ?? 0, g.subdivider ?? null));
+          (g.teams || g.rows || []).forEach((r, i) => {
+            const v = (f) => (r[f] == null || r[f] === "" ? null : String(r[f]).slice(0, 500));
+            stmts.push(env.DB.prepare(`INSERT INTO venues (vid, grp, idx, name, status, license, assignee, code, type, why, folder, jira, drawing, updated, updated_by)
+              VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13, datetime('now'), ?14)`)
+              .bind(`${id}-${i}`, id, i, String(r.team || r.customer || "").slice(0, 200), v("status"), v("license"), v("assignee"), v("code"), v("type"), v("why"), v("folder"), v("jira"), v("drawing"), email));
+          });
+        }
+        for (let i = 0; i < stmts.length; i += 90) await env.DB.batch(stmts.slice(i, i + 90));
+        return json({ ok: true, rows: stmts.length - Object.keys(leagues).length });
       }
       return json({ error: "Not found" }, 404);
     }
