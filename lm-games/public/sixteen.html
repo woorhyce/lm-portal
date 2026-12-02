@@ -263,7 +263,7 @@ body.quake main{animation:quake .08s linear infinite}
   <div class="fail-rain" id="failRain" aria-hidden="true"></div>
   <div class="fail-stamp" id="failStamp">FAIL</div>
   <div class="fail-insult" id="failInsult"></div>
-  <div class="fail-foot">Clock’s still running. Tap to crawl back.</div>
+  <div class="fail-foot">Clock reset. Start typing to go again.</div>
 </div>
 
 <div class="win" id="win" role="alertdialog" aria-labelledby="winHead">
@@ -546,6 +546,7 @@ body.quake main{animation:quake .08s linear infinite}
   typer.addEventListener('drop',e=>e.preventDefault());
   typer.addEventListener('input',()=>{
     if(finished){return;}
+    if(failEl.classList.contains('show')) hideFail();
     let v=typer.value.toLowerCase().replace(/[^a-z]/g,'').slice(0,LEN);
     if(typer.value!==v) typer.value=v;
     if(!running && v.length>0){
@@ -564,11 +565,9 @@ body.quake main{animation:quake .08s linear infinite}
     {
       if(isRight(v)) finish(performance.now()-start);
       else{
-        say(pick(MISS),'bad',"Not it. Slots cleared, clock's still running.",true);
+        reset();
+        say(pick(MISS),'bad',"Wrong. Fresh start. Clock starts on your next key.",true);
         showFail();
-        lastBoard=performance.now()+800;
-        lane.classList.add('wrong');
-        setTimeout(()=>{lane.classList.remove('wrong'); typer.value=''; renderSlots('');},320);
       }
     }
   }
