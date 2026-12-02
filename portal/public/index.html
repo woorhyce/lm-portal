@@ -213,6 +213,26 @@ td .lnk:hover,.doc-up .lnk:hover{color:var(--err)}
 .kit-link code{flex:1;min-width:0;display:block;padding:10px 12px;border-radius:8px;background:var(--term-bg,#000);color:#e6edf3;font:12px var(--mono);overflow-x:auto;white-space:nowrap}
 .kit-link button{flex:none;font:600 12px var(--sans);border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 12px;cursor:pointer}
 .kit-link p{margin:0;font-size:12.5px;color:var(--muted)}
+.q-wrap{position:relative;margin-left:12px;display:inline-block}
+.q-wrap .search{margin-left:0;width:min(360px,70vw)}
+.cust-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:60;width:min(560px,92vw);max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.22);padding:6px}
+.cust-h{display:flex;justify-content:space-between;align-items:center;padding:6px 10px 4px;font:600 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.cust-h a{font:600 11px var(--sans);letter-spacing:0;text-transform:none;color:var(--accent-ink,var(--accent));text-decoration:none}
+.cust{padding:10px 12px;border-radius:9px;cursor:default}
+.cust + .cust{border-top:1px solid var(--line-soft,var(--line))}
+.cust.on{background:var(--accent-soft)}
+.cust-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.cust-top b{font-size:14px}
+.cust-top .lg{font-size:12px;color:var(--muted)}
+.cust .pill{font:700 9.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:99px;background:var(--rail-bg);color:var(--muted)}
+.cust .pill.win{background:var(--good-soft,#e2efe6);color:var(--good-txt,#3f7a58)}
+.cust .pill.lic-Current{background:var(--good-soft,#e2efe6);color:var(--good-txt,#3f7a58)} .cust .pill.lic-DC-ONE{background:var(--accent-soft);color:var(--accent-ink,var(--accent))} .cust .pill.lic-Lapsed{background:var(--caution-soft,#f3e5d7);color:var(--caution-ink,#6d4322)}
+.cust-grid{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin-top:6px;font-size:12.5px}
+.cust-grid span{color:var(--muted);font:600 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding-top:2px}
+.cust-grid code{font:12px var(--mono)}
+.cust-links{display:flex;gap:12px;margin-top:6px;font:600 12px var(--sans)}
+.cust-links a{color:var(--accent-ink,var(--accent));text-decoration:none}
+.cust-none{padding:12px;font-size:13px;color:var(--muted)}
 .st{display:inline-block;font:600 11px var(--sans);padding:2px 9px;border-radius:99px;white-space:nowrap;background:var(--rail-bg);color:var(--ink-soft)}
 .st.New{background:var(--accent-soft);color:var(--accent-ink)} .st.Shipped{background:var(--good-soft);color:var(--good-txt)}
 .st.Waiting{background:var(--caution-soft);color:var(--caution-ink)}
@@ -258,7 +278,8 @@ td .lnk:hover,.doc-up .lnk:hover{color:var(--err)}
       <span class="count" id="count"></span>
       <a class="cust-btn" id="custBtn" target="_blank" rel="noopener" title="Open the customer support site (RMA requests, log uploads, manuals)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Customer portal<span aria-hidden="true">↗</span></a>
-      <input class="search" id="q" type="search" placeholder="Search tools" aria-label="Search tools">
+      <span class="q-wrap" id="qWrap"><input class="search" id="q" type="search" placeholder="Search tools or a customer" aria-label="Search tools or a customer" autocomplete="off">
+        <div class="cust-pop" id="custPop" hidden></div></span>
     </div>
     <section class="road" id="road" hidden>
       <div class="road-head" id="roadHead" role="button" tabindex="0" aria-expanded="true">
@@ -455,7 +476,8 @@ const STATUSES = ['New','In progress','Waiting on customer','Shipped','Closed'];
 const isOpen = r => r.status !== 'Closed' && r.status !== 'Shipped';
 function showView(v){
   view = v;
-  $('grid').hidden = v !== 'tools'; if ($('road')) $('road').hidden = v !== 'tools' || !roadLoaded; $('q').hidden = v !== 'tools'; $('rmaView').hidden = v !== 'rma'; $('logsView').hidden = v !== 'logs'; $('docsView').hidden = v !== 'docs'; $('reqView').hidden = v !== 'reqs'; $('kitView').hidden = v !== 'kit'; document.querySelector('#fieldNav [data-view=kit]').classList.toggle('on', v === 'kit'); if (v === 'kit') { $('title').textContent = 'Field Kit'; loadKit(); } $('reqInboxBtn').classList.toggle('on', v === 'reqs'); if (v === 'reqs') { $('title').textContent = 'Feature requests for your tools'; loadMyRequests(); }
+  try { history.replaceState(null, '', v === 'kit' ? '#kit' : location.pathname); } catch {}
+  $('grid').hidden = v !== 'tools'; if ($('road')) $('road').hidden = v !== 'tools' || !roadLoaded; $('qWrap').hidden = v !== 'tools'; if (v !== 'tools') $('custPop').hidden = true; $('rmaView').hidden = v !== 'rma'; $('logsView').hidden = v !== 'logs'; $('docsView').hidden = v !== 'docs'; $('reqView').hidden = v !== 'reqs'; $('kitView').hidden = v !== 'kit'; document.querySelector('#fieldNav [data-view=kit]').classList.toggle('on', v === 'kit'); if (v === 'kit') { $('title').textContent = 'Field Kit'; loadKit(); } $('reqInboxBtn').classList.toggle('on', v === 'reqs'); if (v === 'reqs') { $('title').textContent = 'Feature requests for your tools'; loadMyRequests(); }
   document.querySelectorAll('#inbox [data-view=rma]').forEach(b => b.classList.toggle('on', v === 'rma' && (b.dataset.mine === '1') === (rmaFilter === 'Mine')));
   document.querySelectorAll('#cats button').forEach(b => b.classList.toggle('on', v === 'tools' && b.dataset.cat === cat));
   if (v === 'rma') { $('title').textContent = 'RMA requests'; loadRma(); }
@@ -975,6 +997,41 @@ async function kitLink(f){
 $('kitl-close').onclick = () => $('kitLinkDlg').close();
 ['kitDlg', 'kitEditDlg', 'kitLinkDlg'].forEach(id => $(id).addEventListener('click', e => { if (e.target === $(id)) $(id).close(); }));
 $('fieldNav').addEventListener('click', e => { if (e.target.closest('[data-view=kit]')) showView('kit'); });
+/* ---------- Customer lookup in the home search (Venue Tracker database) ---------- */
+let custTimer = null, custSeq = 0;
+const SP = f => 'https://evertz1.sharepoint.com/sites/DCProductGroup/Shared%20Documents/Forms/AllItems.aspx?id=%2Fsites%2FDCProductGroup%2FShared%20Documents%2FCustomers%2F' + encodeURIComponent(f);
+function custCard(c){
+  const who = c.assignee && c.assignee !== '—' ? c.assignee : 'Unassigned';
+  const status = c.status === 'WIN' ? '<span class="pill win">Customer</span>' : c.status === 'TARGET' ? '<span class="pill">Target</span>' : '<span class="pill">Excluded</span>';
+  const lic = c.license && c.license !== '—' ? `<span class="pill lic-${esc(c.license.replace(/\s+/g, '-'))}">${esc(c.license)}</span>` : '';
+  const contact = [c.contact, c.contact_email, c.contact_phone].filter(Boolean).map(esc).join(' · ');
+  const links = [c.folder ? `<a href="${esc(SP(c.folder))}" target="_blank" rel="noopener">Folder ↗</a>` : '', c.jira ? `<a href="${esc(c.jira)}" target="_blank" rel="noopener">Jira ↗</a>` : '',
+    c.drawing ? `<a href="${esc(c.drawing)}" target="_blank" rel="noopener">Drawing ↗</a>` : '', `<a href="/venues/#find=${encodeURIComponent(c.name)}">Open in Venue Tracker</a>`].filter(Boolean).join('');
+  return `<div class="cust"><div class="cust-top"><b>${esc(c.name)}</b>${status}${lic}<span class="lg">${esc(c.league)}${c.also.length ? ' · ' + esc(c.also.join(', ')) : ''}</span></div>
+    <div class="cust-grid"><span>Assigned</span><div>${esc(who)}</div><span>Code</span><div>${c.code ? `<code>${esc(c.code)}</code>` : '<i style="color:var(--muted)">none on file</i>'}</div>
+    <span>Contact</span><div>${contact || '<i style="color:var(--muted)">none on file</i>'}</div>${c.notes ? `<span>Notes</span><div>${esc(c.notes)}</div>` : ''}</div>
+    <div class="cust-links">${links}</div></div>`;
+}
+async function custLookup(q){
+  const my = ++custSeq;
+  let res = [];
+  try { const r = await fetch('/api/venues/search?q=' + encodeURIComponent(q), {cache:'no-store'}); if (r.ok) res = (await r.json()).results || []; } catch {}
+  if (my !== custSeq || $('q').value.trim() !== q) return;
+  const toolsHit = tools.some(t => (t.name + ' ' + t.category + ' ' + t.description).toLowerCase().includes(q.toLowerCase()));
+  if (!res.length && toolsHit) { $('custPop').hidden = true; return; }
+  $('custPop').innerHTML = `<div class="cust-h">Customers <a href="/venues/">Open Venue Tracker →</a></div>`
+    + (res.length ? res.map(custCard).join('') : '<div class="cust-none">No customer or target matches “' + esc(q) + '”.</div>');
+  $('custPop').hidden = false;
+}
+$('q').addEventListener('input', () => {
+  clearTimeout(custTimer);
+  const q = $('q').value.trim();
+  if (q.length < 2) { $('custPop').hidden = true; return; }
+  custTimer = setTimeout(() => custLookup(q), 180);
+});
+$('q').addEventListener('focus', () => { if ($('q').value.trim().length >= 2 && $('custPop').innerHTML) $('custPop').hidden = false; });
+$('q').addEventListener('keydown', e => { if (e.key === 'Escape') { $('custPop').hidden = true; } });
+document.addEventListener('mousedown', e => { if (!$('qWrap').contains(e.target)) $('custPop').hidden = true; });
 const SAMPLE_LOGS = [
   {ref:'LOG-20261117-8X2P', created:'2026-11-17 19:12:00', status:'New', company:'Sample Arena', name:'Alex Lee', email:'alee@example.com', site:'DC-7', rma_ref:'', description:'Playout froze for about a second at 7:42 PM during the second period.', total_bytes: 734003200,
    files:[{name:'dc7-logs-2026-11-17.tar.gz', size:734003200, i:0, done:true}]}
@@ -1062,6 +1119,7 @@ new MutationObserver(() => {
   render();
   loadRoad();
   loadKit();
+  if (location.hash === '#kit') showView('kit');   // evertz.app/#kit opens the Field Kit
   loadRma();
   loadLogs();
   loadDocs();
